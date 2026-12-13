@@ -129,7 +129,7 @@ def _build_summary_body(review, unmapped_findings, scope_note="", impact_note=""
 
 
 def run_review_pipeline(owner, repo_name, installation_id, pr_number,
-                        pr_title, pr_author, post_to_github=True):
+                        pr_title, pr_author, post_to_github=True, github_repo_id=None):
     """
     Runs one full review. Returns a dict the caller can show or log:
         {"ok": True/False, "message": "...", "review_id": int or None}
@@ -189,6 +189,7 @@ def run_review_pipeline(owner, repo_name, installation_id, pr_number,
             review_data=review,
             scope=scope,
             impact=impact,
+            github_repo_id=github_repo_id,
         )
         log.info("review saved review_id=%s for %s/%s#%s", saved.id, owner, repo_name, pr_number)
 

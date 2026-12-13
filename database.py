@@ -15,17 +15,38 @@ db = SQLAlchemy()
 log = logging.getLogger("veriflow.database")
 
 
+# Columns added after a table was first created. db.create_all() builds NEW tables
+# but never changes existing ones, so older databases get these added here.
+SCHEMA_UPGRADES = [
+    ("reviews", "scope_json", "TEXT NULL"),                  # 7a
+    ("reviews", "impact_json", "TEXT NULL"),                 # 7b
+    ("repositories", "github_repo_id", "BIGINT NULL"),       # 8b
+    ("repositories", "archived_at", "DATETIME NULL"),        # 8b
+    ("pull_requests", "state", "VARCHAR(20) NULL"),          # 8b
+    ("review_jobs", "github_repo_id", "BIGINT NULL"),        # 8b
+]
+UNIQUE_INDEXES = [("repositories", "uq_repositories_github_repo_id", "github_repo_id")]
+
+
 def ensure_schema():
     """
-    db.create_all() only creates MISSING tables; it never adds columns to
-    tables that already exist. Phases 7a/7b added reviews.scope_json and
-    reviews.impact_json, so we add them here if an older database lacks them. Real projects use a
-    migration tool (Alembic / Flask-Migrate) for this. Call inside an app context.
+    Brings an OLDER database up to date. Safe to run on every start: it only
+    changes what is missing. Real projects use a migration tool (Alembic /
+    Flask-Migrate) for this; Phase 11 replaces this helper with one.
+    Call inside an app context.
     """
-    new_columns = {"scope_json": "TEXT NULL", "impact_json": "TEXT NULL"}
-    existing = {col["name"] for col in inspect(db.engine).get_columns("reviews")}
-    for column, definition in new_columns.items():
+    for table, column, definition in SCHEMA_UPGRADES:
+        existing = {col["name"] for col in inspect(db.engine).get_columns(table)}
         if column not in existing:
             with db.engine.begin() as connection:
-                connection.execute(text(f"ALTER TABLE reviews ADD COLUMN {column} {definition}"))
-            log.info("database updated: added column reviews.%s", column)
+                connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {definition}"))
+            log.info("database updated: added column %s.%s", table, column)
+
+    for table, index_name, column in UNIQUE_INDEXES:
+        inspector = inspect(db.engine)
+        indexed = any(column in ix["column_names"] and ix.get("unique") for ix in inspector.get_indexes(table))
+        constrained = any(column in uc["column_names"] for uc in inspector.get_unique_constraints(table))
+        if not (indexed or constrained):
+            with db.engine.begin() as connection:
+                connection.execute(text(f"CREATE UNIQUE INDEX {index_name} ON {table} ({column})"))
+            log.info("database updated: added unique index %s", index_name)

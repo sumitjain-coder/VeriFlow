@@ -24,7 +24,7 @@ import os
 import secrets
 from datetime import datetime, timedelta
 
-from flask import Flask, abort, g, jsonify, redirect, render_template, request
+from flask import Flask, abort, flash, g, jsonify, redirect, render_template, request, url_for
 from sqlalchemy import func, text
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -34,7 +34,8 @@ from logging_config import setup_logging
 setup_logging(settings.LOG_LEVEL)
 
 import jobs  # noqa: E402  (imported after logging is configured)
-from auth import bootstrap_admin, init_auth  # noqa: E402
+import repo_lifecycle as lifecycle  # noqa: E402
+from auth import admin_required, bootstrap_admin, init_auth  # noqa: E402
 from database import db, ensure_schema  # noqa: E402
 from models import PullRequest, Repository, Review, ReviewFinding, ReviewJob  # noqa: E402
 
@@ -154,6 +155,24 @@ def webhook():
     if event == "ping":
         log.info("webhook ping received delivery=%s", delivery_id)
         return jsonify({"status": "pong"}), 200
+
+    # Repository lifecycle events (Phase 8b). installation / installation_repositories
+    # reach every GitHub App automatically; "repository" needs the App to subscribe to it.
+    lifecycle_handlers = {
+        "installation": lifecycle.handle_installation_event,
+        "installation_repositories": lifecycle.handle_installation_repositories_event,
+        "repository": lifecycle.handle_repository_event,
+    }
+    if event in lifecycle_handlers:
+        try:
+            result = lifecycle_handlers[event](payload)
+        except Exception:
+            db.session.rollback()
+            log.exception("webhook %s handler failed delivery=%s", event, delivery_id)
+            return jsonify({"error": "handler failed"}), 500  # GitHub shows a failed delivery you can redeliver
+        log.info("webhook %s action=%s -> %s delivery=%s", event, payload.get("action"), result, delivery_id)
+        return jsonify({"status": result}), 200
+
     if event != "pull_request":
         log.info("webhook ignored event=%s delivery=%s", event, delivery_id)
         return jsonify({"status": "ignored"}), 200
@@ -165,7 +184,16 @@ def webhook():
     repo_name = repo.get("name")
     pr_number = pr.get("number")
     installation_id = (payload.get("installation") or {}).get("id")
+    github_repo_id = repo.get("id")
     log.info("webhook pull_request action=%s repo=%s/%s pr=%s delivery=%s", action, owner, repo_name, pr_number, delivery_id)
+
+    if action in ("closed", "reopened"):
+        # Not a reason to review again: just keep the Open / Merged / Closed label right
+        if not (owner and repo_name and pr_number):
+            return jsonify({"error": "Incomplete payload"}), 400
+        state = "open" if action == "reopened" else ("merged" if pr.get("merged") else "closed")
+        changed = lifecycle.record_pr_state(github_repo_id, owner, repo_name, pr_number, state)
+        return jsonify({"status": f"state {state}", "changed": changed}), 200
 
     if action not in ("opened", "synchronize"):
         return jsonify({"status": f"ignored action {action}"}), 200
@@ -173,10 +201,17 @@ def webhook():
         log.warning("webhook payload is missing required fields delivery=%s", delivery_id)
         return jsonify({"error": "Incomplete payload"}), 400
 
+    try:  # keeps state/name/connection right; must never stop the review itself from being queued
+        lifecycle.record_pr_state(github_repo_id, owner, repo_name, pr_number, "open")
+    except Exception:
+        db.session.rollback()
+        log.exception("could not update repository/PR state delivery=%s", delivery_id)
+
     job, created = jobs.enqueue_review(
         source="webhook", owner=owner, repo_name=repo_name, installation_id=installation_id,
         pr_number=pr_number, pr_title=(pr.get("title") or "")[:500],
         pr_author=(pr.get("user") or {}).get("login"), post_to_github=True, delivery_id=delivery_id,
+        github_repo_id=github_repo_id,
     )
     jobs.start_worker(app)  # no-op if the worker thread is already running
     log.info("review %s job=%s", "queued" if created else "already queued (merged into existing job)", job.id)
@@ -260,7 +295,10 @@ def repos_page():
             "totals": {k: sev.get(k, 0) for k in ("critical", "warning", "suggestion")},
         })
 
-    return render_template("repos.html", repo_cards=repo_cards)
+    active_cards = [card for card in repo_cards if not card["repo"].archived_at]
+    archived_cards = sorted((card for card in repo_cards if card["repo"].archived_at),
+                            key=lambda card: card["repo"].archived_at, reverse=True)
+    return render_template("repos.html", repo_cards=active_cards, archived_cards=archived_cards)
 
 
 @app.route("/repo/<int:repo_id>", methods=["GET"])
@@ -270,18 +308,29 @@ def repo_page(repo_id):
         abort(404)
 
     page = request.args.get("page", 1, type=int)
-    pagination = (
-        PullRequest.query.filter_by(repo_id=repo.id)
-        .order_by(PullRequest.pr_number.desc())
-        .paginate(page=page, per_page=PRS_PER_PAGE, error_out=False)
-    )
+    state = request.args.get("state")
+    if state not in ("open", "merged", "closed", "unknown"):
+        state = None
+
+    state_counts = {"open": 0, "merged": 0, "closed": 0, "unknown": 0}
+    for stored_state, count in (db.session.query(PullRequest.state, func.count(PullRequest.id))
+                                .filter(PullRequest.repo_id == repo.id).group_by(PullRequest.state).all()):
+        state_counts[stored_state if stored_state in state_counts else "unknown"] += count
+
+    query = PullRequest.query.filter_by(repo_id=repo.id)
+    if state == "unknown":
+        query = query.filter(PullRequest.state.is_(None))
+    elif state:
+        query = query.filter(PullRequest.state == state)
+    pagination = query.order_by(PullRequest.pr_number.desc()).paginate(page=page, per_page=PRS_PER_PAGE, error_out=False)
 
     rows = []
     for pr in pagination.items:
         review = latest_review_for(pr.id)
         rows.append({"pr": pr, "review": review, "counts": severity_counts(review)})
 
-    return render_template("repo_detail.html", repo=repo, rows=rows, pagination=pagination)
+    return render_template("repo_detail.html", repo=repo, rows=rows, pagination=pagination,
+                           state=state, state_counts=state_counts, total_prs=sum(state_counts.values()))
 
 
 @app.route("/pr/<int:pr_id>", methods=["GET"])
@@ -360,11 +409,13 @@ def rerun_review(pr_id):
         return jsonify({"ok": False, "message": "Pull request not found."}), 404
 
     repo = pr.repository
+    if repo.archived_at is not None:
+        return jsonify({"ok": False, "message": "This repository is no longer connected, so its reviews can't be re-run."}), 409
     job, created = jobs.enqueue_review(
         source="rerun", owner=repo.owner, repo_name=repo.name, installation_id=repo.installation_id,
         pr_number=pr.pr_number, pr_title=pr.title, pr_author=pr.author,
         post_to_github=False,  # dashboard re-runs don't spam the PR
-        requested_by=g.user.username,
+        requested_by=g.user.username, github_repo_id=repo.github_repo_id,
     )
     jobs.start_worker(app)
     payload = jobs.job_status_payload(job)
@@ -378,6 +429,42 @@ def job_status(job_id):
     if job is None:
         return jsonify({"ok": False, "status": "failed", "message": "Review job not found."}), 404
     return jsonify(jobs.job_status_payload(job))
+
+
+# ---------------------------------------------------------------
+# Repository lifecycle (admins only)
+# ---------------------------------------------------------------
+@app.route("/admin/repos/sync", methods=["POST"])
+@admin_required
+def sync_connections():
+    try:
+        summary = lifecycle.sync_with_github()
+    except Exception:
+        db.session.rollback()
+        log.exception("Check GitHub connections failed")
+        flash("Couldn't check GitHub just now. Please try again in a moment.", "error")
+        return redirect(url_for("repos_page"))
+    log.info("Check GitHub connections by=%s", g.user.username)
+    flash(lifecycle.describe_sync(summary), "warning" if summary["errors"] else "success")
+    return redirect(url_for("repos_page"))
+
+
+@app.route("/admin/repos/<int:repo_id>/delete", methods=["POST"])
+@admin_required
+def delete_repository(repo_id):
+    repo = db.session.get(Repository, repo_id) or abort(404)
+    full_name = f"{repo.owner}/{repo.name}"
+    if (request.form.get("confirm_name") or "").strip().lower() != full_name.lower():
+        flash("The name you typed didn't match, so nothing was deleted.", "error")
+        return redirect(url_for("repo_page", repo_id=repo_id))
+    try:
+        counts = lifecycle.delete_repository_permanently(repo)
+    except lifecycle.LifecycleError as error:
+        flash(str(error), "error")
+        return redirect(url_for("repo_page", repo_id=repo_id))
+    log.info("repository %s deleted permanently by=%s", full_name, g.user.username)
+    flash(f"Deleted {full_name} permanently ({counts['pull_requests']} pull requests, {counts['reviews']} reviews).", "success")
+    return redirect(url_for("repos_page"))
 
 
 @app.route("/health", methods=["GET"])

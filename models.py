@@ -22,6 +22,16 @@ class Repository(db.Model):
     owner = db.Column(db.String(255), nullable=False)
     name = db.Column(db.String(255), nullable=False)
     installation_id = db.Column(db.String(255), nullable=False)
+    # GitHub's permanent numeric id for the repo. Names change (renames, transfers);
+    # this never does. NULL only for rows created before Phase 8b, until they are matched.
+    github_repo_id = db.Column(db.BigInteger, unique=True)
+    # Set when the repo was deleted / removed from the app / the app was uninstalled.
+    # The history is kept; the dashboard just shows it as "no longer connected".
+    archived_at = db.Column(db.DateTime)
+
+    @property
+    def is_archived(self):
+        return self.archived_at is not None
 
     # "relationship" doesn't create a column — it just gives us a
     # convenient way to write repo.pull_requests in Python and get
@@ -38,6 +48,7 @@ class PullRequest(db.Model):
     title = db.Column(db.String(500), nullable=False)
     author = db.Column(db.String(255), nullable=False)
     status = db.Column(db.String(50), default="reviewed")  # reviewed / pending / failed
+    state = db.Column(db.String(20))  # open / merged / closed (NULL = not known yet)
 
     reviews = db.relationship("Review", backref="pull_request", lazy=True)
 
@@ -125,6 +136,7 @@ class ReviewJob(db.Model):
     worker = db.Column(db.String(100))
     message = db.Column(db.Text)
     review_id = db.Column(db.Integer)                      # the review this job produced
+    github_repo_id = db.Column(db.BigInteger)              # which GitHub repo (survives renames)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     started_at = db.Column(db.DateTime)
     finished_at = db.Column(db.DateTime)

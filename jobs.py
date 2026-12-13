@@ -30,6 +30,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.exc import IntegrityError
 
+import repo_lifecycle
 import settings
 import github_client
 from database import db
@@ -59,7 +60,7 @@ def _today_start():
 # ---------------------------------------------------------------
 def enqueue_review(*, source, owner, repo_name, installation_id, pr_number,
                    pr_title, pr_author, post_to_github,
-                   delivery_id=None, requested_by=None):
+                   delivery_id=None, requested_by=None, github_repo_id=None):
     """Returns (job, created). created=False means an existing job was reused."""
     if delivery_id:
         existing = ReviewJob.query.filter_by(delivery_id=delivery_id).first()
@@ -81,6 +82,7 @@ def enqueue_review(*, source, owner, repo_name, installation_id, pr_number,
     if waiting:
         waiting.pr_title = pr_title
         waiting.pr_author = pr_author
+        waiting.github_repo_id = github_repo_id or waiting.github_repo_id
         db.session.commit()
         return waiting, False
 
@@ -88,7 +90,7 @@ def enqueue_review(*, source, owner, repo_name, installation_id, pr_number,
         source=source, owner=owner, repo_name=repo_name, installation_id=str(installation_id),
         pr_number=pr_number, pr_title=pr_title, pr_author=pr_author,
         post_to_github=post_to_github, delivery_id=delivery_id,
-        requested_by=requested_by, status="queued",
+        requested_by=requested_by, status="queued", github_repo_id=github_repo_id,
     )
     db.session.add(job)
     try:
@@ -166,6 +168,10 @@ def prune_old_rows():
     ).delete(synchronize_session=False)
     LoginAttempt.query.filter(LoginAttempt.created_at < now - timedelta(days=2)).delete(synchronize_session=False)
     db.session.commit()
+    if settings.REVIEW_RETENTION_DAYS > 0:
+        removed = repo_lifecycle.prune_old_reviews(settings.REVIEW_RETENTION_DAYS)
+        if removed:
+            log.info("retention: deleted %s old review(s)", removed)
 
 
 # ---------------------------------------------------------------
@@ -217,7 +223,7 @@ def process_job(job):
         result = run_review_pipeline(
             owner=job.owner, repo_name=job.repo_name, installation_id=job.installation_id,
             pr_number=job.pr_number, pr_title=job.pr_title, pr_author=job.pr_author,
-            post_to_github=job.post_to_github,
+            post_to_github=job.post_to_github, github_repo_id=job.github_repo_id,
         )
         status = "done" if result["ok"] else "failed"
         _finish(job.id, status, result["message"], result.get("review_id"))

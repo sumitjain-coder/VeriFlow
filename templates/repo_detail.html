@@ -7,10 +7,31 @@
 </nav>
 
 <h1>{{ repo.owner }}/{{ repo.name }}</h1>
+
+{% if repo.archived_at %}
+  <div class="alert alert-warning" role="status">
+    <strong>No longer connected.</strong>
+    This repository was deleted, removed from VeriFlow’s access, or the app was uninstalled
+    ({{ repo.archived_at.strftime('%d %b %Y') }}). Its review history is kept and read-only.
+    It reconnects by itself if a new pull request there is reviewed.
+  </div>
+{% endif %}
+
 <p class="muted">
-  {{ pagination.total }} pull request{{ '' if pagination.total == 1 else 's' }} reviewed.
+  {{ total_prs }} pull request{{ '' if total_prs == 1 else 's' }} reviewed.
   A pull request (PR) is a proposal to add code changes to a project.
 </p>
+
+<nav class="tabs" aria-label="Filter pull requests by state">
+  {% set tabs = [(none, 'All', total_prs), ('open', 'Open', state_counts.open), ('merged', 'Merged', state_counts.merged), ('closed', 'Closed', state_counts.closed)] %}
+  {% for key, label, count in tabs %}
+    <a class="tab{% if state == key %} active{% endif %}" href="{{ url_for('repo_page', repo_id=repo.id, state=key) }}">{{ label }}<span class="tab-count">{{ count }}</span></a>
+  {% endfor %}
+  {% if state_counts.unknown %}
+    <a class="tab{% if state == 'unknown' %} active{% endif %}" href="{{ url_for('repo_page', repo_id=repo.id, state='unknown') }}"
+       title="These were reviewed before VeriFlow tracked state. An admin can fill them in with “Check GitHub connections”.">Not synced<span class="tab-count">{{ state_counts.unknown }}</span></a>
+  {% endif %}
+</nav>
 
 {% if rows %}
   <div class="card table-card">
@@ -20,7 +41,7 @@
           <th>PR</th>
           <th>Title</th>
           <th class="hide-sm">Author</th>
-          <th>Status</th>
+          <th>State</th>
           <th>Findings</th>
           <th class="hide-sm">Last reviewed</th>
         </tr>
@@ -34,10 +55,10 @@
             </td>
             <td class="hide-sm">{{ row.pr.author }}</td>
             <td>
-              {% if row.review %}
-                <span class="badge status-ok">Reviewed</span>
+              {% if row.pr.state %}
+                <span class="badge state-{{ row.pr.state }}">{{ row.pr.state|capitalize }}</span>
               {% else %}
-                <span class="badge status-pending">Pending</span>
+                <span class="muted">—</span>
               {% endif %}
             </td>
             <td>
@@ -65,19 +86,35 @@
   {% if pagination.pages > 1 %}
     <nav class="pager" aria-label="Pagination">
       {% if pagination.has_prev %}
-        <a href="{{ url_for('repo_page', repo_id=repo.id, page=pagination.prev_num) }}">← Newer</a>
+        <a href="{{ url_for('repo_page', repo_id=repo.id, page=pagination.prev_num, state=state) }}">← Newer</a>
       {% else %}
         <span class="disabled">← Newer</span>
       {% endif %}
       <span class="muted small">Page {{ pagination.page }} of {{ pagination.pages }}</span>
       {% if pagination.has_next %}
-        <a href="{{ url_for('repo_page', repo_id=repo.id, page=pagination.next_num) }}">Older →</a>
+        <a href="{{ url_for('repo_page', repo_id=repo.id, page=pagination.next_num, state=state) }}">Older →</a>
       {% else %}
         <span class="disabled">Older →</span>
       {% endif %}
     </nav>
   {% endif %}
 {% else %}
-  <div class="card empty"><h2>No pull requests yet</h2></div>
+  <div class="card empty">
+    <h2>{% if state %}No pull requests in this state{% else %}No pull requests yet{% endif %}</h2>
+  </div>
+{% endif %}
+
+{% if repo.archived_at and current_user.is_admin %}
+  <section class="card danger-zone">
+    <h2>Delete permanently</h2>
+    <p>This removes all {{ total_prs }} pull request{{ '' if total_prs == 1 else 's' }}, their reviews and their findings from VeriFlow.
+       <strong>It can’t be undone.</strong> Nothing on GitHub is touched.</p>
+    <form class="form" method="post" action="{{ url_for('delete_repository', repo_id=repo.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="confirm-name">Type <code>{{ repo.owner }}/{{ repo.name }}</code> to confirm</label>
+      <input id="confirm-name" name="confirm_name" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+      <button type="submit" class="btn btn-danger btn-block">Delete permanently</button>
+    </form>
+  </section>
 {% endif %}
 {% endblock %}

@@ -4,7 +4,7 @@
 **Approach:** Each phase builds a working, demoable increment. Don't move to the next phase until the current one runs end-to-end.
 **Status legend:** ✅ done · 🧪 built, waiting for your own test run · 🔜 next · 🗓 planned · 💡 backlog
 
-*Last updated after Phase 8a.*
+*Last updated after Phase 8b.*
 
 ---
 
@@ -20,8 +20,8 @@
 | 5 | Inline comments at exact lines | ✅ |
 | 6 | Frontend dashboard | ✅ |
 | 7 | Context quality: **7a** full-file context, **7b** impact analysis | ✅ tested on a real repo (test plan completed) |
-| 8a | Hardening for a public server (queue, timeouts, logging, limits, HTTPS, login) | 🧪 tested here (86 checks + 12 live gunicorn checks). Run the "Phase 8a checks" in `TEST_PLAN.md` on your machine |
-| 8b | Archive and data lifecycle | 🔜 |
+| 8a | Hardening for a public server (queue, timeouts, logging, limits, HTTPS, login) | ✅ tested on your machine |
+| 8b | Archive and data lifecycle | ✅ live-tested (repo removed / re-added / renamed events, sync, archive UI, permanent delete). Not yet live-confirmed: `repository.deleted` while still connected, PR close/merge/reopen events, app uninstall |
 | 9 | Frontend redesign (discussion first) | 🗓 |
 | 10 | Sign in with GitHub and per-user access | 🗓 |
 | 11 | Pre-launch readiness | 🗓 |
@@ -50,6 +50,7 @@
 | `context_builder.py` | 7a: what the AI reads (full file or windows, skip rules, size budgets) |
 | `impact_analyzer.py` | 7b: changed functions/classes and where else they are used |
 | `diff_utils.py` | Maps file line numbers to GitHub diff positions (inline comments) |
+| `repo_lifecycle.py` | 8b: archive/reconnect, GitHub sync, repository events, PR state, permanent delete, retention |
 | `models.py`, `database.py`, `persistence.py` | Tables, schema upgrades, saving reviews |
 | `settings.py`, `logging_config.py` | All tunable values from `.env`; structured logging |
 | `gunicorn.conf.py`, `Procfile` | Production server settings and start command |
@@ -217,7 +218,7 @@ Goal: improve review *quality*, not just plumbing. This is where you can show de
 
 The original Phase 8 ("polish and presentation") is split up: hardening and error handling are 8a, repository lifecycle is 8b, and the README and diagram move to Phase 13 so they describe the finished system.
 
-### Phase 8a — Hardening for a public server 🧪
+### Phase 8a — Hardening for a public server ✅
 
 Goal: remove everything that is fine on your laptop but unsafe or fragile on a public server.
 
@@ -234,7 +235,7 @@ Goal: remove everything that is fine on your laptop but unsafe or fragile on a p
 **Study notes (done):** dev vs production servers, logging, sessions and CSRF, password hashing, job queues.
 **Checkpoint:** all "Phase 8a checks" in `TEST_PLAN.md` pass on your machine.
 
-### Phase 8b — Archive and Data Lifecycle 🔜
+### Phase 8b — Archive and Data Lifecycle ✅
 
 Goal: the dashboard stays truthful when repositories are deleted, renamed, or uninstalled.
 
@@ -251,8 +252,21 @@ Goal: the dashboard stays truthful when repositories are deleted, renamed, or un
 8. **PR state:** handle `closed` (merged or not) and `reopened` so the PR list can show Open / Merged / Closed and filter by it.
 9. **Optional retention:** delete reviews older than N days (setting, off by default).
 
+**As built:**
+- **Identity:** repositories are matched by GitHub's numeric id (`github_repo_id`, unique). Older rows get their id the first time a PR event or a sync sees them, and a brand-new repo that reuses an old name never inherits the old history.
+- **Archive:** `archived_at` on repositories. Archived repos live in a collapsed "No longer connected" section, are read-only, and have Re-run disabled (the server refuses it too). Queued reviews for them are cancelled.
+- **Check GitHub connections** (admin button): asks GitHub which repos each installation can still access, then archives, reconnects, renames and fills in ids and PR states. It never archives because of a GitHub error, only when GitHub says the installation is gone (404) or a repo is missing from a successful list.
+- **Events:** `installation_repositories` (reaches every App automatically, per GitHub's docs), `installation` deleted, and `repository` deleted/renamed/transferred (needs the "Repository" event ticked in the App settings). Best-effort by design; the sync button is the dependable path.
+- **PR state:** open / merged / closed from `closed` and `reopened` events, with filter tabs and counts. Those events never trigger a review.
+- **Permanent delete:** admin only, archived repos only, typed confirmation, blocked while a review is running; removes findings, reviews, PRs, jobs and the repo.
+- **Reconnect:** a new PR review for an archived repo brings it back automatically.
+- **Retention:** `REVIEW_RETENTION_DAYS` (off by default) deletes old reviews but always keeps each PR's newest.
+
 **Deliverable:** delete a repo on GitHub → it moves to "No longer connected" with history readable; rename a repo → no duplicate; permanent delete leaves no orphan rows.
-**Checkpoint:** a test for each lifecycle event, using the demo repo.
+**Live results (Dec 2026):** removing a repo from the App delivers `installation_repositories.removed` and archives it; re-adding delivers `installation_repositories.added` and reconnects it; renaming delivers `repository.renamed` (needs the "Repository" event ticked) and updates the card in place. Deleting a repo that was *already* removed from the App sends nothing, because GitHub only notifies about repos the App can access.
+
+**Still unconfirmed live (covered by automated tests, plus the sync button as a safety net):** whether `repository.deleted` arrives when a repo is deleted while still connected; PR close / merge / reopen events; `installation.deleted` on uninstall.
+**Checkpoint:** the "Phase 8b checks" in `TEST_PLAN.md` pass on your machine.
 
 ---
 

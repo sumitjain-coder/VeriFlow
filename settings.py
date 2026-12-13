@@ -49,6 +49,10 @@ JOB_MAX_ATTEMPTS = _int("JOB_MAX_ATTEMPTS", 3)      # a job that keeps getting i
 SINGLE_INSTANCE = _bool("SINGLE_INSTANCE", True)    # exactly one server process? then restarts recover jobs instantly
 WORKER_POLL_SECONDS = _int("WORKER_POLL_SECONDS", 2)
 
+# --- Repository lifecycle (Phase 8b) ---
+REVIEW_RETENTION_DAYS = _int("REVIEW_RETENTION_DAYS", 0)   # delete older reviews (keeping each PR's newest); 0 = keep everything
+SYNC_MAX_PR_LOOKUPS = _int("SYNC_MAX_PR_LOOKUPS", 40)       # PR states looked up per 'Check GitHub connections' click
+
 # --- Gemini ---
 GEMINI_TIMEOUT_SECONDS = _int("GEMINI_TIMEOUT_SECONDS", 60)   # one request; a hard deadline wraps it
 

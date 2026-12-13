@@ -33,11 +33,11 @@
 <div class="page-head">
   <div>
     <h1>{{ pr.title }}</h1>
-    <p class="muted">Pull request #{{ pr.pr_number }} by <strong>{{ pr.author }}</strong></p>
+    <p class="muted">Pull request #{{ pr.pr_number }} by <strong>{{ pr.author }}</strong>{% if pr.state %} · <span class="badge state-{{ pr.state }}">{{ pr.state|capitalize }}</span>{% endif %}</p>
   </div>
   <div class="rerun">
-    <button id="rerun-btn" class="btn" data-pr-id="{{ pr.id }}">↻ Re-run review</button>
-    <p id="rerun-status" class="muted small" role="status"></p>
+    <button id="rerun-btn" class="btn" data-pr-id="{{ pr.id }}"{% if repo.archived_at %} data-archived="1" disabled{% endif %}>↻ Re-run review</button>
+    <p id="rerun-status" class="muted small" role="status">{% if repo.archived_at %}No longer connected, so it can’t be re-run.{% endif %}</p>
   </div>
 </div>
 

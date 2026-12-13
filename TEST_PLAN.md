@@ -69,10 +69,47 @@ The AI's wording and findings can vary between runs, so judge those by whether t
 **Daily limit**
 - [ ] Put `MAX_REVIEWS_PER_DAY=2` in `.env`, restart, and open 3 PRs. The third gets a comment "VeriFlow skipped this review" and no AI call is made. Set it back to `30` afterwards.
 
+## Phase 8b checks (archive, renames, PR state)
+
+**One-time GitHub App setting (needed for instant repo delete/rename detection):** GitHub → Settings → Developer settings → GitHub Apps → your App → **Permissions & events** → *Subscribe to events* → tick **Repository** → Save. (The App already receives `installation_repositories` automatically. If "Repository" isn't offered, tell me.)
+
+**Upgrade and first sync**
+- [ ] Start Flask on your existing database. The log shows several `database updated: added column ...` lines and `added unique index`. Nothing else breaks, and all your old repos and reviews are still there.
+- [ ] On a repo page, a **Not synced** tab appears (old PRs have no state yet).
+- [ ] As admin, press **↻ Check GitHub connections** on the Repositories page. A message reports what it did. Your deleted `test-repo` moves into **No longer connected** (collapsed section at the bottom), and PRs of connected repos get Open / Merged / Closed.
+- [ ] Press it a second time: it reports Archived 0, and nothing changes.
+- [ ] As a **member** account: no button is visible, and sending the request anyway is refused.
+
+**Archived repositories**
+- [ ] Open the archived repo: warning banner, history readable, and on any PR the **Re-run review** button is disabled with an explanation.
+- [ ] Admin: the "Delete permanently" box appears only here. Type a wrong name: nothing is deleted. Type the right name (any letter case): the repo and all its PRs, reviews and findings are gone, and a confirmation message shows.
+- [ ] A connected repo never offers "Delete permanently".
+
+**Renames**
+- [ ] Rename a connected repo on GitHub (repo Settings → Rename). Check GitHub → App → Advanced → Recent Deliveries for a `repository` event with action `renamed`. The dashboard shows the new name on the **same** card (no duplicate). If no event arrived, press Check GitHub connections and confirm the same result.
+
+**Finding out what GitHub really sends (please send me the results)**
+Use a **throwaway repo** with the App installed and one reviewed PR in it:
+- [ ] Remove the repo from the App's access (Settings → Applications → Configure → Repository access). In Recent Deliveries, is there an `installation_repositories` delivery with `removed`? Did the repo archive by itself?
+- [ ] Add it back: it should reconnect by itself (`added`).
+- [ ] Delete the throwaway repo on GitHub. Which deliveries appeared (`repository` / `installation_repositories`)? Did it archive by itself, or only after Check GitHub connections?
+- [ ] Switch the App from "All repositories" to "Only select repositories" (if you use that option): GitHub sends an empty removed list, so the log says to run Check GitHub connections. That's expected.
+
+**Pull request state**
+- [ ] Merge a reviewed PR: its badge becomes **Merged** within seconds, and no new review is posted.
+- [ ] Close another PR without merging: **Closed**. Reopen it: **Open**.
+- [ ] The tabs (All / Open / Merged / Closed) show the right counts, and filtering plus pagination keep the chosen state.
+
+**Reconnecting**
+- [ ] Open a new PR in a repo that is currently archived (after re-adding it to the App). It gets reviewed and the repo returns to the main grid by itself.
+
+**Optional: retention**
+- [ ] Put `REVIEW_RETENTION_DAYS=1` in `.env`, restart, wait a minute. Reviews older than a day disappear, except each PR's newest. Set it back to `0` afterwards.
+
 ## When something looks wrong
 
 Send me the Flask terminal output for that PR. Log lines now look like `2026-12-09 10:15:02 INFO veriflow.jobs: job=12 started ...`. The useful ones:
-`veriflow.app: webhook pull_request ...`, `veriflow.jobs: job=N started / done / failed / skipped`, `veriflow.review: review posted ... / review saved ...`, `veriflow.ai: Gemini temporarily unavailable ...`, `veriflow.auth: login failed ...`.
+`veriflow.app: webhook pull_request ...`, `veriflow.jobs: job=N started / done / failed / skipped`, `veriflow.review: review posted ... / review saved ...`, `veriflow.ai: Gemini temporarily unavailable ...`, `veriflow.auth: login failed ...`, `veriflow.lifecycle: repository archived / reconnected / renamed ...`.
 A `webhook rejected: bad signature` line means the webhook secret in GitHub and `.env` don't match.
 
 ## Known limits (expected, not bugs)
@@ -82,4 +119,7 @@ A `webhook rejected: bad signature` line means the webhook secret in GitHub and 
 - Very large repositories are searched only partially, and the review says so.
 - Pull requests from **forks** haven't been tested.
 - Accounts are a **shared workspace**: every signed-in user sees every repository.
+- Repository events from GitHub are best-effort. **Check GitHub connections** is the dependable way to catch changes, for example when the App's access is narrowed from "All" to "Selected".
+- If you uninstall and reinstall the App, the old repositories show as "No longer connected" until their next pull request is reviewed (GitHub gives the reinstall a new installation id).
+- Pull requests reviewed before Phase 8b show "Not synced" until an admin presses Check GitHub connections (40 per click by default).
 - If the server dies after posting a review comment but before saving it, the restarted server may post that review again.

@@ -354,3 +354,41 @@ def download_repo_snapshot(owner, repo, ref, installation_token, want_file):
     if not result["ok"] and not result["reason"]:
         result["reason"] = "no searchable source files were found"
     return result
+
+
+# ---------------------------------------------------------------
+# Phase 8b: repository lifecycle
+# ---------------------------------------------------------------
+MAX_REPO_LIST_PAGES = 30   # 30 pages x 100 = at most 3000 repositories per installation
+
+
+def list_installation_repositories(installation_token):
+    """Every repository this installation can currently access, as {id, owner, name} dicts."""
+    headers = {
+        "Authorization": f"Bearer {installation_token}",
+        "Accept": "application/vnd.github+json",
+    }
+    repositories = []
+    for page in range(1, MAX_REPO_LIST_PAGES + 1):
+        response = requests.get(f"{GITHUB_API_BASE}/installation/repositories", headers=headers,
+                                params={"per_page": 100, "page": page}, timeout=REQUEST_TIMEOUT)
+        response.raise_for_status()
+        batch = response.json().get("repositories", [])
+        repositories.extend({"id": r["id"], "owner": r["owner"]["login"], "name": r["name"]} for r in batch)
+        if len(batch) < 100:
+            break
+    return repositories
+
+
+def get_pr_state(owner, repo, pr_number, installation_token):
+    """'open', 'closed' or 'merged' for one pull request."""
+    headers = {
+        "Authorization": f"Bearer {installation_token}",
+        "Accept": "application/vnd.github+json",
+    }
+    response = requests.get(f"{GITHUB_API_BASE}/repos/{owner}/{repo}/pulls/{pr_number}", headers=headers, timeout=REQUEST_TIMEOUT)
+    response.raise_for_status()
+    data = response.json()
+    if data.get("merged"):
+        return "merged"
+    return "open" if data.get("state") == "open" else "closed"
