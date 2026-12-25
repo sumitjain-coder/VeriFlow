@@ -1,70 +1,44 @@
 {% extends "base.html" %}
+{% from "_macros.html" import ico, csrf with context %}
+{% set active = 'repos' %}
 {% block title %}Repositories · VeriFlow{% endblock %}
-
 {% block content %}
 <div class="page-head">
-  <div>
-    <h1>Connected repositories</h1>
-    <p class="muted">Every repository where the GitHub App is installed and has reviewed at least one pull request.</p>
-  </div>
-  {% if current_user.is_admin %}
-    <form class="inline-form" method="post" action="{{ url_for('sync_connections') }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button type="submit" class="btn btn-quiet" title="Asks GitHub which repositories VeriFlow can still reach, and updates this page to match">↻ Check GitHub connections</button>
-    </form>
-  {% endif %}
+  <div><h1>Repositories</h1><p class="muted">Every repository where VeriFlow is installed and has reviewed at least one pull request.</p></div>
+  {% if current_user.is_admin %}<form class="inline" method="post" action="{{ url_for('sync_connections') }}">{{ csrf() }}<button class="btn" type="submit" title="Asks GitHub which repositories VeriFlow can still reach, and updates this page to match">{{ ico('sync') }}Check GitHub connections</button></form>{% endif %}
 </div>
 
 {% if repo_cards %}
-  {% if repo_cards|length > 5 %}
-    <input type="search" id="repo-filter" class="search" placeholder="Filter repositories…" aria-label="Filter repositories">
-  {% endif %}
-
-  <div class="grid" id="repo-grid">
+  <div class="toolbar">
+    <label class="search-field">{{ ico('search') }}<input class="input" id="repo-filter" type="search" placeholder="Filter repositories" aria-label="Filter repositories"></label>
+    <span class="faint small">{{ repo_cards|length }} connected</span>
+  </div>
+  <section class="repo-grid" aria-label="Connected repositories">
     {% for item in repo_cards %}
-      <a class="card card-link repo-card" href="{{ url_for('repo_page', repo_id=item.repo.id) }}"
-         data-name="{{ (item.repo.owner ~ '/' ~ item.repo.name)|lower }}">
-        <h2>{{ item.repo.owner }}/{{ item.repo.name }}</h2>
-        <p class="muted small">
-          {{ item.pr_count }} pull request{{ '' if item.pr_count == 1 else 's' }}
-          {% if item.last_review %}· last review {{ item.last_review.strftime('%d %b %Y') }}{% endif %}
-        </p>
-        <div class="badges">
-          <span class="badge sev-critical">{{ item.totals.critical }} critical</span>
-          <span class="badge sev-warning">{{ item.totals.warning }} warning</span>
-          <span class="badge sev-suggestion">{{ item.totals.suggestion }} suggestion</span>
-        </div>
+      <a class="panel repo-card" href="{{ url_for('repo_page', repo_id=item.repo.id) }}" data-name="{{ (item.repo.owner ~ '/' ~ item.repo.name)|lower }}">
+        <h3>{{ item.repo.owner }}/{{ item.repo.name }}</h3>
+        <p class="muted small">{{ item.pr_count }} pull request{{ '' if item.pr_count == 1 else 's' }}</p>
+        {% if item.last_review %}<p class="faint small">Last review {{ item.last_review.strftime('%d %b %Y') }}</p>{% endif %}
+        <div class="badges"><span class="badge sev-critical">{{ item.totals.critical }} critical</span><span class="badge sev-warning">{{ item.totals.warning }} warning</span><span class="badge sev-suggestion">{{ item.totals.suggestion }} suggestion</span></div>
       </a>
     {% endfor %}
-  </div>
-  <p id="repo-filter-empty" class="muted" hidden>No repositories match that filter.</p>
-{% elif not archived_cards %}
-  <div class="card empty">
-    <h2>Nothing here yet</h2>
-    <p>Open a pull request on a repository where your GitHub App is installed. Once the review finishes, the repository will show up here.</p>
-  </div>
+  </section>
+  <p class="muted" id="repo-filter-empty" hidden>No repositories match that filter.</p>
 {% else %}
-  <div class="card empty">
-    <h2>No connected repositories right now</h2>
-    <p>Open a pull request on a repository where the App is installed and it will appear here.</p>
-  </div>
+  <section class="panel empty">{{ ico('repo') }}<h3>{% if archived_cards %}No connected repositories right now{% else %}Nothing here yet{% endif %}</h3>
+    <p>Open a pull request on a repository where the GitHub App is installed. Once the review finishes, the repository will show up here.</p></section>
 {% endif %}
 
 {% if archived_cards %}
-  <details class="archived">
-    <summary>
-      <span class="scope-label">No longer connected</span>
-      <span class="scope-text">{{ archived_cards|length }} repositor{{ 'y' if archived_cards|length == 1 else 'ies' }} · history kept, read-only</span>
-    </summary>
-    <div class="grid archived-grid">
+  <details class="bar section-gap">
+    <summary><b>No longer connected</b><span class="muted">{{ archived_cards|length }} repositor{{ 'y' if archived_cards|length == 1 else 'ies' }}, history kept and read-only</span></summary>
+    <div class="repo-grid">
       {% for item in archived_cards %}
-        <a class="card card-link archived-card" href="{{ url_for('repo_page', repo_id=item.repo.id) }}">
-          <h2>{{ item.repo.owner }}/{{ item.repo.name }}</h2>
-          <p class="muted small">
-            {{ item.pr_count }} pull request{{ '' if item.pr_count == 1 else 's' }}
-            · archived {{ item.repo.archived_at.strftime('%d %b %Y') }}
-          </p>
-          <div class="badges"><span class="badge status-pending">No longer connected</span></div>
+        <a class="panel repo-card dim" href="{{ url_for('repo_page', repo_id=item.repo.id) }}">
+          <h3>{{ item.repo.owner }}/{{ item.repo.name }}</h3>
+          <p class="muted small">{{ item.pr_count }} pull request{{ '' if item.pr_count == 1 else 's' }}</p>
+          <p class="faint small">Archived {{ item.repo.archived_at.strftime('%d %b %Y') }}</p>
+          <div class="badges"><span class="badge st-pending">No longer connected</span></div>
         </a>
       {% endfor %}
     </div>

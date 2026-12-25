@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ico, csrf with context %}
+{% set active = 'overview' %}
+{% block title %}Overview · VeriFlow{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Overview</h1><p class="muted">The last 7 days across {{ stats.repo_count }} repositor{{ 'y' if stats.repo_count == 1 else 'ies' }}</p></div>
+  {% if current_user.is_admin %}<form class="inline" method="post" action="{{ url_for('sync_connections') }}">{{ csrf() }}<button class="btn" type="submit">{{ ico('sync') }}Check GitHub connections</button></form>{% endif %}
+</div>
+
+{% if stats.reviews_week == 0 and not activity %}
+  <section class="panel empty">{{ ico('pr') }}<h3>No reviews yet</h3><p>Open a pull request on a repository where VeriFlow is installed. Its review will appear here within a minute or two.</p></section>
+{% else %}
+  <section class="stats" aria-label="Key numbers">
+    <div class="panel stat"><p class="label">Reviews this week</p><p class="value">{{ stats.reviews_week }}</p><p class="delta">{{ stats.delta.text }}</p></div>
+    <div class="panel stat"><p class="label">Pull requests reviewed</p><p class="value">{{ stats.prs_week }}</p><p class="delta">{{ stats.open_week }} still open</p></div>
+    <div class="panel stat"><p class="label">Critical findings</p><p class="value">{{ stats.critical }}</p>
+      <p class="delta{% if stats.critical %} bad{% endif %}">{% if stats.critical %}In {{ stats.critical_repos }} repositor{{ 'y' if stats.critical_repos == 1 else 'ies' }}{% else %}None this week{% endif %}</p></div>
+    <div class="panel stat"><p class="label">Reviews today</p>
+      <p class="value">{{ stats.quota_used }}{% if stats.quota_limit %} <span class="faint small">of {{ stats.quota_limit }}</span>{% endif %}</p>
+      {% if stats.quota_limit %}<progress max="{{ stats.quota_limit }}" value="{{ [stats.quota_used, stats.quota_limit]|min }}" aria-label="{{ stats.quota_used }} of {{ stats.quota_limit }} daily reviews used"></progress>
+      {% else %}<p class="faint small">No daily limit</p>{% endif %}</div>
+  </section>
+
+  <section class="split">
+    <div class="panel"><div class="panel-head"><h3>Reviews per day</h3><span class="faint small">Last 7 days</span></div>
+      <svg class="chart" viewBox="0 0 560 200" role="img" aria-label="Reviews per day: {% for b in bars %}{{ b.label }} {{ b.value }}{{ ', ' if not loop.last }}{% endfor %}">
+        {% for y in (35, 80, 125, 170) %}<line class="gl" x1="40" x2="548" y1="{{ y }}" y2="{{ y }}"/>{% endfor %}
+        {% for b in bars %}<rect class="col{% if b.today %} today{% endif %}" x="{{ b.x }}" y="{{ b.y }}" width="40" height="{{ b.h }}" rx="6"/><text class="v" x="{{ b.x + 20 }}" y="{{ b.y - 6 }}" text-anchor="middle">{{ b.value }}</text><text x="{{ b.x + 20 }}" y="192" text-anchor="middle">{{ b.label }}</text>{% endfor %}
+      </svg>
+    </div>
+    <div class="panel"><div class="panel-head"><h3>Findings by severity</h3><span class="faint small">{{ severity_total }} total</span></div>
+      {% set t = severity_totals %}{% set cls = {'critical': 'c-crit', 'warning': 'c-warn', 'suggestion': 'c-sug'} %}
+      <svg class="chart" viewBox="0 0 300 12" role="img" aria-label="Findings by severity: {{ t.critical }} critical, {{ t.warning }} warning, {{ t.suggestion }} suggestion">
+        {% if severity_segments %}{% for s in severity_segments %}<rect class="{{ cls[s.key] }}" x="{{ s.x }}" y="0" width="{{ s.w }}" height="12" rx="6"/>{% endfor %}{% else %}<rect class="track" x="0" y="0" width="300" height="12" rx="6"/>{% endif %}
+      </svg>
+      <ul class="legend">
+        <li><span class="dot crit"></span>Critical<b>{{ t.critical }}</b></li>
+        <li><span class="dot warn"></span>Warning<b>{{ t.warning }}</b></li>
+        <li><span class="dot sug"></span>Suggestion<b>{{ t.suggestion }}</b></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="split">
+    <div class="panel"><div class="panel-head"><h3>Needs attention</h3></div>
+      {% if attention %}
+        <ul class="list">
+          {% for a in attention %}
+            <li><div class="grow"><a href="{{ url_for('review_page', pr_id=a.pr_id) }}">{{ a.title }}</a><span class="faint small">{{ a.repo }} #{{ a.number }}</span></div>
+              {% if a.critical %}<span class="badge sev-critical">{{ a.critical }} critical</span>{% else %}<span class="badge sev-warning">{{ a.warning }} warning</span>{% endif %}
+              <span class="faint small">{{ a.when|timeago }}</span></li>
+          {% endfor %}
+        </ul>
+      {% else %}<p class="muted small">{{ ico('check') }} Nothing needs attention. Open pull requests have no critical or warning findings.</p>{% endif %}
+    </div>
+    <div class="panel"><div class="panel-head"><h3>Recent activity</h3></div>
+      {% if activity %}
+        <ul class="list feed">
+          {% for e in activity %}<li>{{ ico(e.icon) }}<div class="grow">{{ e.text }}<br><span class="faint small">{% if e.sub %}{{ e.sub }}, {% endif %}{{ e.ago }}</span></div></li>{% endfor %}
+        </ul>
+      {% else %}<p class="muted small">Nothing yet.</p>{% endif %}
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

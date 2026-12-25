@@ -4,7 +4,7 @@
 **Approach:** Each phase builds a working, demoable increment. Don't move to the next phase until the current one runs end-to-end.
 **Status legend:** ✅ done · 🧪 built, waiting for your own test run · 🔜 next · 🗓 planned · 💡 backlog
 
-*Last updated after Phase 8b.*
+*Last updated after Phase 9.*
 
 ---
 
@@ -22,8 +22,8 @@
 | 7 | Context quality: **7a** full-file context, **7b** impact analysis | ✅ tested on a real repo (test plan completed) |
 | 8a | Hardening for a public server (queue, timeouts, logging, limits, HTTPS, login) | ✅ tested on your machine |
 | 8b | Archive and data lifecycle | ✅ live-tested (repo removed / re-added / renamed events, sync, archive UI, permanent delete). Not yet live-confirmed: `repository.deleted` while still connected, PR close/merge/reopen events, app uninstall |
-| 9 | Frontend redesign (discussion first) | 🗓 |
-| 10 | Sign in with GitHub and per-user access | 🗓 |
+| 9 | Frontend redesign | 🧪 built and live-tested; ready for your final test run of the last four items (favicon, forced-password screen, error pages, mobile drawer) |
+| 10 | Sign in with GitHub and per-user access | 🔜 |
 | 11 | Pre-launch readiness | 🗓 |
 | 12 | Deployment | 🗓 |
 | 13 | README, report, and demo | 🗓 |
@@ -37,11 +37,11 @@
 
 ---
 
-## Project map (as built after 8a)
+## Project map (as built after Phase 9)
 
 | File | Role |
 |---|---|
-| `app.py` | Flask app: security headers, HTTPS, webhook (queues reviews), dashboard pages, re-run and progress API, `/health` |
+| `app.py` | Flask app: security headers, HTTPS, webhook (queues reviews), landing/overview/repository/review pages, re-run and progress API, error pages, `/favicon.ico`, `/health` |
 | `auth.py` | Login, sessions, CSRF, login throttling, password change, admin user management |
 | `jobs.py` | Durable review queue (MySQL), background worker, crash recovery, daily limits |
 | `review_service.py` | The review pipeline: fetch files → context → impact → AI → post → save |
@@ -54,7 +54,15 @@
 | `models.py`, `database.py`, `persistence.py` | Tables, schema upgrades, saving reviews |
 | `settings.py`, `logging_config.py` | All tunable values from `.env`; structured logging |
 | `gunicorn.conf.py`, `Procfile` | Production server settings and start command |
-| `templates/`, `static/` | Pages (repos, PRs, review detail, login, account, users) and CSS/JS |
+| `dashboard_data.py` | Phase 9: the Overview's numbers (reviews per day, severity totals, needs-attention list, activity feed) and the "time ago" wording |
+| `templates/base.html`, `_icons.html`, `_macros.html`, `_favicon.html` | Signed-in shell (sidebar, repository switcher, jump palette, account menu, mobile drawer), the shared icon sprite, small macros, and the favicon links |
+| `templates/landing.html`, `login.html`, `password_change.html`, `error.html` | Standalone screens: public landing page, sign-in, forced first-password change, and the 403/404/405/500 pages |
+| `templates/overview.html`, `repos.html`, `repo_detail.html`, `review_detail.html`, `account.html`, `users.html` | The signed-in pages |
+| `static/design-system.css`, `app.css`, `pages.css`, `landing.css`, `app-extra.css` | Design tokens and components, the app shell, page layouts, the landing page, and real-app additions (palette, mobile drawer, error pages) |
+| `static/app.js` | Menus, mobile drawer, jump palette, filters, severity chips, re-run progress |
+| `static/fonts/` | Self-hosted Geist and Geist Mono (SIL OFL license included) |
+| `static/logo-mark.svg`, `favicon-32.png`, `apple-touch-icon.png` | The approved VeriFlow mark, used for the browser tab icon |
+| `design-preview/` | The approved static mockups. Reference only; the app doesn't use them |
 | `TEST_PLAN.md`, `test-repo-seed/` | Scenarios A–O and the demo repository for testing |
 
 ---
@@ -270,7 +278,7 @@ Goal: the dashboard stays truthful when repositories are deleted, renamed, or un
 
 ---
 
-## Phase 9 — Frontend Redesign 🗓 (discussion first)
+## Phase 9 — Frontend Redesign 🧪
 
 Goal: replace the functional-but-basic UI with a polished, production-quality interface. **We agree on the direction together before any code is written.**
 
@@ -281,16 +289,32 @@ Goal: replace the functional-but-basic UI with a polished, production-quality in
 4. **Scope:** which pages matter most, and any features you've seen elsewhere that you want (charts, a diff viewer, filters, onboarding).
 5. **Technical approach:** keep Jinja + plain CSS/JS, or add a tool (e.g., a CSS framework or a small JS library). My default is to stay simple; we decide together.
 
+**Decisions so far (Dec 2026):**
+- **Feel:** a sleek developer tool that is still beginner-friendly.
+- **Theme:** dark only, like now (no light mode to design and test).
+- **Page priority for the demo:** 1) public landing page, 2) dashboard overview with stats and charts, 3) review detail page, 4) repository and PR lists.
+- **Still open:** reference designs, logo and brand color, typeface, and the chart approach.
+
 **Study first:** design systems (colors, type scale, spacing, components), responsive layout (flexbox/grid), accessibility basics (contrast, keyboard use, focus), and what a Content-Security-Policy means for your files (below).
 
 **Steps:**
 1. **Direction:** pick references, palette, type, and tone; sketch the key screens.
 2. **Design system:** tokens (colors, fonts, spacing, radius), then reusable components: buttons, badges, cards, tables, forms, tabs, accordions, toasts, empty states, loading skeletons.
-3. **Pages, in this order:** landing page (public, explains the product, will hold "Sign in with GitHub" and "Install" buttons) → login → dashboard overview (key numbers, activity, severity trends) → repositories → PR list (search, filters, sorting) → review detail → admin pages → account.
+3. **Pages, in this order (matches your ranking):** landing page (public, explains the product, will hold "Sign in with GitHub" and "Install" buttons) → login → dashboard overview (key numbers, activity, severity trends) → review detail → repositories and PR lists (search, filters, sorting) → admin pages → account.
 4. **Beginner-friendly layer:** the product's promise. Glossary tooltips, clearer severity explanations, a "what does this mean?" experience, examples. AI text that contains \`backticks\` is rendered as proper inline code.
 5. **Quality pass:** mobile and tablet layouts, accessibility checks, loading and empty states, performance, print-friendly review pages. Capture final screenshots for the README and report.
 
 **Constraint to know now:** the site's Content-Security-Policy only allows scripts and styles from our own server. Any chart library, icons, or fonts must be saved into `static/` (no CDN links) unless we deliberately change the policy.
+
+**As built:**
+- **Direction (decided together):** a sleek developer tool that stays beginner-friendly; dark only; soft Raycast-style surfaces with one orchestrated load animation; self-hosted Geist; the V-with-dot mark.
+- **Design system:** tokens for color, spacing, radius and type, plus shared components, in `static/design-system.css`, with the approved mockups kept in `design-preview/`.
+- **Public and standalone screens:** landing page (with your credits footer), sign-in, forced first-password change, and friendly 403/404/405/500 pages.
+- **Signed-in app:** Overview (key numbers, reviews-per-day chart, severity breakdown, needs-attention list, activity feed), repositories with a "No longer connected" section, PR list with state tabs and search, review detail (scope, impact, findings, history), users, and account.
+- **Navigation:** sidebar with a live queue card, repository switcher, jump-to-repository palette (Ctrl/Cmd+K), account menu, and a mobile drawer.
+- **Built for the strict security policy:** no inline styles or scripts anywhere; charts use SVG attributes and `<progress>`, so real numbers come from the server.
+- **Not built (moved to the backlog):** glossary tooltips, rendering `backticks` in AI text as inline code, print-friendly review pages, loading skeletons, a light theme (dark only was the decision).
+- **Placeholders until Phase 10:** the "Continue with GitHub" button on the login page and the "Connect" row on the account page are visual only, and the landing page's "Install on GitHub" button appears only when `GITHUB_APP_INSTALL_URL` is set.
 
 **Deliverable:** a consistent, responsive, accessible interface you're proud to demo.
 **Checkpoint:** every page uses the shared components, works on a phone-sized window, and is usable with a keyboard.
@@ -313,6 +337,8 @@ Goal: people sign in with the account they already have, and each person sees on
 5. **Install flow:** an "Install VeriFlow" button → GitHub App installation → a setup page showing the repositories now connected.
 6. **Roles:** decide who may re-run (read access or write access) and who is an admin of the whole site.
 7. **Sign-in page and header** show the GitHub avatar and username (styled in the new design).
+
+**Already in place from Phase 9:** a disabled "Continue with GitHub" button on the login page, a "Connect" row on the account page, the landing page's install button (via `GITHUB_APP_INSTALL_URL`), and an avatar/username slot in the account menu. Phase 10 wires them up.
 
 **Deliverable:** two different GitHub users each see only their own repositories.
 **Checkpoint:** an automated test proving user A can't open user B's PR, review, or job by changing the number in the URL.
@@ -398,6 +424,7 @@ Goal: make the project understandable, defensible, and easy to present.
 - Email or Slack notifications
 - Embedding-based related-code search
 - Team and organization views, analytics over time
+- UI polish carried over from Phase 9: glossary tooltips, inline-code rendering of AI text, print-friendly review pages, loading skeletons
 
 ---
 
@@ -420,13 +447,13 @@ Goal: make the project understandable, defensible, and easy to present.
 
 | Decision | When | My current suggestion |
 |---|---|---|
-| Frontend direction, references, brand | Phase 9 | Discuss together; bring examples |
+| Frontend direction, references, brand | Phase 9 | Decided and built: sleek + beginner-friendly, dark only, Raycast-style soft surfaces, Geist, V-with-dot mark |
 | Sign-in providers | Phase 10 | GitHub only |
 | Keep local accounts after GitHub sign-in? | Phase 10 | Keep one admin break-glass account |
 | Public or private GitHub App | Phase 11 | Private until privacy work is done |
 | Host and database | Phase 12 | Research current free tiers first |
 | Data retention period | Phase 8b / 11 | Off by default; decide before launch |
-| GitHub comment header ("🤖 AI Code Review") rebranded to VeriFlow? | Phase 9 | Yes, with the redesign |
+| GitHub comment header ("🤖 AI Code Review") rebranded to VeriFlow? | Phase 10 | Yes. Not done in Phase 9; it's a small change in `review_service.py` |
 
 ---
 

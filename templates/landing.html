@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VeriFlow · Code review that explains itself</title>
+  <meta name="description" content="VeriFlow reads every GitHub pull request and explains, in plain English, what changed, what it could break, and how to fix it.">
+  {% include "_favicon.html" %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='landing.css') }}">
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-mark" viewBox="0 0 32 32"><path d="M6.5 14l7 9 11-14"/><circle cx="24.5" cy="9" r="2.6" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-github" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5c-.8 0-1.5.7-1.5 1.5zM20 5.5c0-.8-.7-1.5-1.5-1.5H13v15h5.5c.8 0 1.5.7 1.5 1.5z"/></symbol>
+    <symbol id="i-line" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-6 4z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4 7.5l8 6 8-6"/></symbol>
+    <symbol id="i-linkedin" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 10.5v6M8 7.7v.1M11.5 16.5v-6m0 3c0-1.7 1-2.7 2.5-2.7s2.5 1 2.5 2.7v3"/></symbol>
+  </svg>
+
+  <header class="nav">
+    <a class="brand" href="#top" aria-label="VeriFlow home">
+      <span class="mark"><svg class="ico" aria-hidden="true"><use href="#i-mark"/></svg></span>VeriFlow
+    </a>
+    <nav class="nav-links" aria-label="Page sections">
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#built-by">About</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="btn{% if not install_url %} btn-primary{% endif %}" href="{{ url_for('auth.login') }}">Sign in</a>
+      {% if install_url %}<a class="btn btn-primary" href="{{ install_url }}" rel="noopener"><svg class="ico fill" aria-hidden="true"><use href="#i-github"/></svg>Install on GitHub</a>{% endif %}
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <h1>Code review that explains itself</h1>
+      <p class="lead">VeriFlow reads every pull request on GitHub and tells you, in plain English, what changed, what it could break, and how to fix it.</p>
+      <div class="cta">
+        {% if install_url %}<a class="btn btn-primary btn-lg" href="{{ install_url }}" rel="noopener"><svg class="ico fill" aria-hidden="true"><use href="#i-github"/></svg>Install on GitHub</a>{% else %}<a class="btn btn-primary btn-lg" href="{{ url_for('auth.login') }}">Sign in</a>{% endif %}
+        <a class="btn btn-lg" href="#how">See how it works</a>
+      </div>
+
+      <div class="window" role="img" aria-label="Example VeriFlow review: a plain-English summary, what else the change affects, and a critical finding with a fix">
+        <div class="win-bar">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <span class="crumbs">acme/shop<b>/</b>Pull request #12</span>
+          <span class="pill">Open</span>
+        </div>
+        <div class="win-body">
+          <h3>Add a minimum price to apply_discount</h3>
+          <div class="duo">
+            <div class="note"><h4>What does this change do?</h4><p>It adds a third input, <code>min_price</code>, so a discount can never push a price below a floor.</p></div>
+            <div class="note"><h4>What could it affect?</h4><p><code>apply_discount</code> is used in 3 places. Two of them still pass only two values, so they will break.</p></div>
+          </div>
+          <div class="finding">
+            <div class="f-head"><span class="sev">Critical</span><code>cart.py:4</code></div>
+            <p><b>What’s wrong.</b> This call doesn’t pass the new <code>min_price</code> value.</p>
+            <p><b>How to fix it.</b> Pass a third value, or give <code>min_price</code> a default of 0.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="how">
+      <h2>From pull request to plain English</h2>
+      <p class="sub">There’s nothing to configure and no review to request.</p>
+      <ol class="steps">
+        <li><h3>Install the app</h3><p>Choose the repositories you want reviewed. VeriFlow only sees the ones you select.</p></li>
+        <li><h3>Open a pull request</h3><p>Push your changes as usual. The review starts on its own.</p></li>
+        <li><h3>Read the review</h3><p>Get a summary and comments on the exact lines, on GitHub and in your dashboard.</p></li>
+      </ol>
+    </section>
+
+    <section id="features">
+      <h2>Reviews a beginner can act on</h2>
+      <p class="sub">Every finding says what’s wrong, why it matters, and how to fix it.</p>
+
+      <div class="spot">
+        <div>
+          <h3>Know what else a change could break</h3>
+          <p>VeriFlow searches your whole repository for the functions a pull request touches, then lists every place that uses them. A renamed function never surprises you later.</p>
+        </div>
+        <ul class="uses" aria-label="Example list of places that use a changed function">
+          <li><code>cart.py:4</code><span>apply_discount(price, 10)</span></li>
+          <li><code>orders.py:5</code><span>apply_discount(price, coupon)</span></li>
+          <li><code>test_pricing.py:5</code><span>apply_discount(100, 10)</span></li>
+        </ul>
+      </div>
+
+      <div class="feats">
+        <div class="feat"><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg><h3>Plain English first</h3><p>The summary and the impact come before any technical detail.</p></div>
+        <div class="feat"><svg class="ico" aria-hidden="true"><use href="#i-line"/></svg><h3>Comments on the exact line</h3><p>Findings appear on the changed line, like a teammate’s review.</p></div>
+        <div class="feat"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><h3>Reads the whole file</h3><p>The surrounding code is part of the review, not only the changed lines.</p></div>
+        <div class="feat"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg><h3>Built to run in public</h3><p>Signed webhooks, a review queue that survives restarts, daily limits, and password-protected accounts.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot" id="built-by">
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="#top"><span class="mark"><svg class="ico" aria-hidden="true"><use href="#i-mark"/></svg></span>VeriFlow</a>
+        <p>Plain-English code reviews for GitHub pull requests.</p>
+      </div>
+      <nav aria-label="Product"><h4>Product</h4><a href="#how">How it works</a><a href="#features">Features</a><a href="{{ url_for('auth.login') }}">Sign in</a></nav>
+      <nav aria-label="Project"><h4>Project</h4><a href="https://github.com/sumitjain-coder" target="_blank" rel="noopener noreferrer">Source code on GitHub</a></nav>
+      <div>
+        <h4>Built by</h4>
+        <p>Sumit Jain</p>
+        <p>Madhav Institute of Technology and Science, Gwalior</p>
+        <div class="social">
+          <a href="https://github.com/sumitjain-coder" target="_blank" rel="noopener noreferrer" aria-label="Sumit Jain on GitHub"><svg class="ico fill" aria-hidden="true"><use href="#i-github"/></svg></a>
+          <a href="https://www.linkedin.com/in/sumit-jain-code/" target="_blank" rel="noopener noreferrer" aria-label="Sumit Jain on LinkedIn"><svg class="ico" aria-hidden="true"><use href="#i-linkedin"/></svg></a>
+          <a href="mailto:sumitjain145518@gmail.com" aria-label="Email Sumit Jain"><svg class="ico" aria-hidden="true"><use href="#i-mail"/></svg></a>
+        </div>
+      </div>
+    </div>
+    <p class="legal">© 2026 VeriFlow, a college project by Sumit Jain. Reviews are written by AI and can contain mistakes.</p>
+  </footer>
+</body>
+</html>

@@ -127,7 +127,7 @@ def enforce_login():
     """Runs before every request: everything except PUBLIC_PATHS needs a login."""
     g.user = None
     path = request.path
-    if path.startswith("/static/") or path in ("/health", "/webhook"):
+    if path.startswith("/static/") or path in ("/health", "/webhook", "/favicon.ico"):
         return None
 
     _load_user()
@@ -135,6 +135,8 @@ def enforce_login():
         return None
 
     if g.user is None:
+        if path == "/":   # the public landing page: visitors may see it without signing in
+            return None
         if path.startswith("/api/"):
             return jsonify({"ok": False, "message": "Your session ended. Please sign in again."}), 401
         target = request.full_path.rstrip("?") if request.method == "GET" else None
@@ -157,7 +159,7 @@ def admin_required(view):
 def safe_next(target):
     """Only allow redirects to pages on THIS site (blocks 'open redirect' tricks)."""
     if not target or not target.startswith("/") or target.startswith("//") or "\\" in target:
-        return url_for("repos_page")
+        return url_for("home")
     return target
 
 
@@ -185,7 +187,7 @@ def record_failure(username, ip):
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
     if g.user is not None:
-        return redirect(url_for("repos_page"))
+        return redirect(url_for("home"))
 
     next_url = request.values.get("next", "")
     if request.method == "GET":
@@ -230,6 +232,11 @@ def logout():
     return redirect(url_for("auth.login"))
 
 
+def _account_template(user):
+    """A temporary password gets a focused, standalone screen; everyone else gets the normal account page."""
+    return "password_change.html" if user.must_change_password else "account.html"
+
+
 @auth_bp.route("/account", methods=["GET", "POST"])
 def account():
     user = g.user
@@ -259,10 +266,10 @@ def account():
             session["pws"] = _stamp(user)  # keep THIS session; every other one is signed out
             log.info("password changed user=%s", user.username)
             flash("Your password was updated.", "success")
-            return redirect(url_for("repos_page"))
-        return render_template("account.html", error=error, forced=user.must_change_password), 400
+            return redirect(url_for("home"))
+        return render_template(_account_template(user), error=error, forced=user.must_change_password), 400
 
-    return render_template("account.html", error=None, forced=user.must_change_password)
+    return render_template(_account_template(user), error=None, forced=user.must_change_password)
 
 
 # ---------------------------------------------------------------

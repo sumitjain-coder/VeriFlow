@@ -1,27 +1,33 @@
-{% extends "base.html" %}
-{% block title %}Sign in · VeriFlow{% endblock %}
-
-{% block content %}
-<div class="card auth-card">
-  <h1>Sign in</h1>
-  <p class="muted">Use the account an admin created for you.</p>
-
-  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
-
-  <form class="form" method="post" action="{{ url_for('auth.login') }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="next" value="{{ next_url }}">
-
-    <label for="username">Username</label>
-    <input id="username" name="username" type="text" autocomplete="username"
-           autocapitalize="none" spellcheck="false" maxlength="64" required autofocus>
-
-    <label for="password">Password</label>
-    <input id="password" name="password" type="password" autocomplete="current-password" required>
-
-    <button type="submit" class="btn btn-block">Sign in</button>
-  </form>
-
-  <p class="muted small">There is no public sign-up. Ask an admin if you need an account.</p>
-</div>
-{% endblock %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Sign in · VeriFlow</title>
+  {% include "_favicon.html" %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='design-system.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='pages.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app-extra.css') }}">
+</head>
+<body>
+{% include "_icons.html" %}
+<main class="auth-wrap">
+  <div class="auth-card">
+    <a class="auth-brand" href="{{ url_for('home') }}"><span class="mark"><svg class="ico" aria-hidden="true"><use href="#i-mark"/></svg></span>VeriFlow</a>
+    <div><h1>Sign in</h1><p class="muted small">Use the account an admin created for you.</p></div>
+    {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+    <form action="{{ url_for('auth.login') }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <div class="field"><label for="username">Username</label><input class="input" id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required autofocus></div>
+      <div class="field"><label for="password">Password</label><input class="input" id="password" name="password" type="password" autocomplete="current-password" required></div>
+      <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+    </form>
+    <div class="divider">or</div>
+    <button class="btn btn-block" type="button" disabled><svg class="ico fill" aria-hidden="true"><use href="#i-github"/></svg>Continue with GitHub<span class="badge st-pending">Soon</span></button>
+    <p class="auth-foot">There is no public sign-up. Ask an admin if you need an account.</p>
+  </div>
+</main>
+</body>
+</html>

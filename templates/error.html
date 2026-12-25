@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · VeriFlow</title>
+  {% include "_favicon.html" %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='design-system.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='pages.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app-extra.css') }}">
+</head>
+<body>
+{% include "_icons.html" %}
+<main class="auth-wrap">
+  <div class="error-card">
+    <a class="auth-brand" href="{{ url_for('home') }}"><span class="mark"><svg class="ico" aria-hidden="true"><use href="#i-mark"/></svg></span>VeriFlow</a>
+    <p class="error-code" aria-hidden="true">{{ code }}</p>
+    <h1>{{ title }}</h1>
+    <p class="muted">{{ message }}</p>
+    <div class="error-actions">
+      {% if current_user %}
+        <a class="btn btn-primary" href="{{ url_for('home') }}">Back to Overview</a>
+        <a class="btn" href="{{ url_for('repos_page') }}">Repositories</a>
+      {% else %}
+        <a class="btn btn-primary" href="{{ url_for('auth.login') }}">Go to sign in</a>
+        <a class="btn" href="{{ url_for('home') }}">Home page</a>
+      {% endif %}
+    </div>
+    {% if code == 500 %}<p class="faint small">If this keeps happening, tell the person who runs this server what you were doing.</p>{% endif %}
+  </div>
+</main>
+</body>
+</html>

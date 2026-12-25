@@ -1,195 +1,123 @@
 {% extends "base.html" %}
+{% from "_macros.html" import ico, csrf with context %}
+{% set active = 'repos' %}
 {% block title %}PR #{{ pr.pr_number }} · VeriFlow{% endblock %}
 
-{% macro impact_head(s) %}
-  <code>{{ s.name }}</code>
-  {% if s.kind == 'removed' %}<span class="badge sev-critical">removed or renamed</span>
-  {% elif s.kind == 'signature_changed' %}<span class="badge sev-warning">parameters changed</span>
-  {% else %}<span class="badge status-ok">changed</span>{% endif %}
-  <span class="muted small">
-    {% if s.usage_count == 0 %}not used anywhere else
-    {% else %}used in {{ s.usage_count }} other place{{ '' if s.usage_count == 1 else 's' }}{% endif %}
-  </span>
-{% endmacro %}
-
-{% macro history_row(r, pr, current, counts) %}
-  <tr>
-    <td>
-      <a href="{{ url_for('review_page', pr_id=pr.id, review=r.id) }}">{{ r.created_at.strftime('%d %b %Y, %H:%M') }} UTC</a>
-      {% if r.id == current.id %}<span class="badge status-ok">viewing</span>{% endif %}
-    </td>
-    {% set n = counts.get(r.id, 0) %}
-    <td class="muted right">{{ n }} finding{{ '' if n == 1 else 's' }}</td>
-  </tr>
+{% macro history_row(r, current, counts, pr) %}
+  {% set n = counts.get(r.id, 0) %}
+  <tr><td><a href="{{ url_for('review_page', pr_id=pr.id, review=r.id) }}">{{ r.created_at.strftime('%d %b %Y, %H:%M') }} UTC</a>{% if r.id == current.id %} <span class="badge st-ok">viewing</span>{% endif %}</td>
+      <td class="muted right">{{ n }} finding{{ '' if n == 1 else 's' }}</td></tr>
 {% endmacro %}
 
 {% block content %}
-<nav class="crumbs">
-  <a href="{{ url_for('repos_page') }}">Repositories</a> ›
-  <a href="{{ url_for('repo_page', repo_id=repo.id) }}">{{ repo.owner }}/{{ repo.name }}</a> ›
-  PR #{{ pr.pr_number }}
-</nav>
-
+<nav class="crumbs" aria-label="Breadcrumb"><a href="{{ url_for('repos_page') }}">Repositories</a>{{ ico('chevron') }}<a href="{{ url_for('repo_page', repo_id=repo.id) }}">{{ repo.owner }}/{{ repo.name }}</a>{{ ico('chevron') }}<span>Pull request #{{ pr.pr_number }}</span></nav>
 <div class="page-head">
   <div>
     <h1>{{ pr.title }}</h1>
-    <p class="muted">Pull request #{{ pr.pr_number }} by <strong>{{ pr.author }}</strong>{% if pr.state %} · <span class="badge state-{{ pr.state }}">{{ pr.state|capitalize }}</span>{% endif %}</p>
+    <div class="meta">
+      {% if pr.state %}<span class="badge state-{{ pr.state }}">{{ pr.state|capitalize }}</span>{% endif %}
+      <span>by {{ pr.author }}</span>
+      {% if review %}<span class="faint">Reviewed {{ review.created_at.strftime('%d %b %Y, %H:%M') }} UTC</span>{% if total_reviews > 1 %}<span class="faint">{{ total_reviews }} reviews in history</span>{% endif %}{% endif %}
+    </div>
   </div>
   <div class="rerun">
-    <button id="rerun-btn" class="btn" data-pr-id="{{ pr.id }}"{% if repo.archived_at %} data-archived="1" disabled{% endif %}>↻ Re-run review</button>
+    <button id="rerun-btn" class="btn" type="button" data-pr-id="{{ pr.id }}"{% if repo.archived_at %} data-archived="1" disabled{% endif %}>{{ ico('sync') }}Re-run review</button>
     <p id="rerun-status" class="muted small" role="status">{% if repo.archived_at %}No longer connected, so it can’t be re-run.{% endif %}</p>
   </div>
 </div>
 
 {% if not review %}
-  <div class="card empty">
-    <h2>No review saved yet</h2>
-    <p>Click “Re-run review” to generate one.</p>
-  </div>
+  <section class="panel empty">{{ ico('pr') }}<h3>No review saved yet</h3><p>Click “Re-run review” to generate one.</p></section>
 {% else %}
-
-  <p class="muted small">
-    Review from {{ review.created_at.strftime('%d %b %Y, %H:%M') }} UTC
-    {% if total_reviews > 1 %}· {{ total_reviews }} reviews in history{% endif %}
-  </p>
-
   {% if scope %}
-    {% set analysed = scope.full|length + scope.windowed|length %}
-    {% set not_reviewed = scope.skipped|length + scope.not_reviewed|length %}
-    <details class="scope">
-      <summary>
-        <span class="scope-label">Review scope</span>
-        <span class="scope-text">
-          {{ analysed }} file{{ '' if analysed == 1 else 's' }} read with surrounding code
-          {% if scope.diff_only %}· {{ scope.diff_only|length }} from the changes only{% endif %}
-          {% if not_reviewed %}· {{ not_reviewed }} not reviewed{% endif %}
-        </span>
-      </summary>
-      <ul>
+    {% set analysed = scope.full|length + scope.windowed|length %}{% set not_reviewed = scope.skipped|length + scope.not_reviewed|length %}
+    <details class="bar">
+      <summary><b>Review scope</b><span class="muted">{{ analysed }} file{{ '' if analysed == 1 else 's' }} read with surrounding code</span>
+        {% if scope.diff_only %}<span class="muted">{{ scope.diff_only|length }} from the changes only</span>{% endif %}{% if not_reviewed %}<span class="muted">{{ not_reviewed }} not reviewed</span>{% endif %}</summary>
+      <div class="body"><ul class="plain">
         {% for name in scope.full %}<li><code>{{ name }}</code> <span class="muted">full file</span></li>{% endfor %}
         {% for name in scope.windowed %}<li><code>{{ name }}</code> <span class="muted">lines around the changes</span></li>{% endfor %}
         {% for name in scope.diff_only %}<li><code>{{ name }}</code> <span class="muted">changes only</span></li>{% endfor %}
         {% for item in scope.skipped + scope.not_reviewed %}<li><code>{{ item.file }}</code> <span class="muted">not reviewed: {{ item.reason }}</span></li>{% endfor %}
-      </ul>
+      </ul></div>
     </details>
   {% endif %}
 
-  <section class="explain-grid">
-    <div class="card explain">
-      <h2>📖 What does this change do?</h2>
-      <p class="big">{{ review.plain_english_summary }}</p>
-    </div>
-    <div class="card explain">
-      <h2>🎯 What could it affect?</h2>
-      <p class="big">{{ review.impact_summary }}</p>
-    </div>
+  <section class="duo">
+    <div class="note"><h4>What does this change do?</h4><p>{{ review.plain_english_summary }}</p></div>
+    <div class="note"><h4>What could it affect?</h4><p>{{ review.impact_summary }}</p></div>
   </section>
 
   {% if impact %}
     {% if impact.available and impact.symbols %}
-      <section>
-        <h2>🔗 What else this change could affect</h2>
-        <p class="muted small">These functions or classes were changed. Other code that uses them may be affected.</p>
-        <div class="card table-card impact">
+      <section class="section">
+        <h2>What else this change could affect</h2>
+        <p class="sub">These functions or classes were changed. Other code that uses them may be affected.</p>
+        <div class="panel flush">
           {% for s in impact.symbols %}
-            {# Only rows with something to reveal get a triangle; the rest are plain rows #}
-            {% if s.usages|length > 0 or s.kind == 'signature_changed' %}
-              <details open>
-                <summary>{{ impact_head(s) }}</summary>
-                <ul>
-                  {% if s.kind == 'signature_changed' %}
-                    <li class="muted">Parameters: was <code>({{ s.old_params }})</code>, now <code>({{ s.new_params }})</code></li>
-                  {% endif %}
-                  {% for u in s.usages %}
-                    <li><code>{{ u.file }}:{{ u.line }}</code> <span class="muted">{{ u.text }}</span></li>
-                  {% endfor %}
-                  {% if s.usage_count > s.usages|length %}
-                    <li class="muted">…and {{ s.usage_count - s.usages|length }} more</li>
-                  {% endif %}
+            {% set notable = s.usage_count > 0 or s.kind in ('removed', 'signature_changed') %}
+            {% if notable %}
+              <details class="sym" open>
+                <summary><code>{{ s.name }}</code>
+                  {% if s.kind == 'removed' %}<span class="badge sev-critical">Removed or renamed</span>{% elif s.kind == 'signature_changed' %}<span class="badge sev-warning">Parameters changed</span>{% else %}<span class="badge st-ok">Changed</span>{% endif %}
+                  <span class="muted small">{% if s.usage_count == 0 %}not used anywhere else{% else %}used in {{ s.usage_count }} other place{{ '' if s.usage_count == 1 else 's' }}{% endif %}</span></summary>
+                <ul class="uses">
+                  {% if s.kind == 'signature_changed' %}<li><span class="faint small">Parameters were ({{ s.old_params }}), now ({{ s.new_params }})</span></li>{% endif %}
+                  {% for u in s.usages %}<li><code>{{ u.file }}:{{ u.line }}</code><span>{{ u.text }}</span></li>{% endfor %}
+                  {% if s.usage_count > s.usages|length %}<li><span class="faint small">…and {{ s.usage_count - s.usages|length }} more</span></li>{% endif %}
                 </ul>
               </details>
             {% else %}
-              <div class="row">{{ impact_head(s) }}</div>
+              <div class="sym-row"><code>{{ s.name }}</code><span class="badge st-ok">Changed</span><span class="muted small">not used anywhere else</span></div>
             {% endif %}
           {% endfor %}
         </div>
-        <p class="muted small">
-          Found by searching {{ impact.searched_files }} file{{ '' if impact.searched_files == 1 else 's' }} for these names, so a match can occasionally be unrelated code.
-          {% if impact.partial %}{{ impact.note }}{% endif %}
-        </p>
+        <p class="faint small">Found by searching {{ impact.searched_files }} file{{ '' if impact.searched_files == 1 else 's' }} for these names, so a match can occasionally be unrelated code. {% if impact.partial %}{{ impact.note }}{% endif %}</p>
       </section>
     {% elif not impact.available %}
-      <p class="muted small">Impact analysis wasn’t available for this review: {{ impact.note }}</p>
+      <p class="muted small section">Impact analysis wasn’t available for this review: {{ impact.note }}</p>
     {% endif %}
   {% endif %}
 
-  <section>
+  <section class="section">
     <h2>Things the AI found</h2>
-
     {% if findings %}
-      {# With many findings, the count badges become filters. #}
+      <p class="sub">Every finding says what’s wrong, why it matters, and how to fix it.</p>
       {% set filterable = findings|length > 5 %}
-      <div class="badges spaced"{% if filterable %} id="severity-filters"{% endif %}>
-        {% for key, label in [('critical', 'critical'), ('warning', 'warning'), ('suggestion', 'suggestion')] %}
-          {% if filterable %}
-            <button type="button" class="badge chip sev-{{ key }}" data-filter="{{ key }}" aria-pressed="false">{{ counts[key] }} {{ label }}</button>
-          {% else %}
-            <span class="badge sev-{{ key }}">{{ counts[key] }} {{ label }}</span>
-          {% endif %}
+      <div class="chips" role="group" aria-label="Findings by severity"{% if filterable %} id="severity-filters"{% endif %}>
+        {% for key, label, dot in [('critical', 'Critical', 'crit'), ('warning', 'Warning', 'warn'), ('suggestion', 'Suggestion', 'sug')] %}
+          {% if filterable %}<button class="chip" type="button" data-filter="{{ key }}"><span class="dot {{ dot }}"></span>{{ label }} <span class="count">{{ counts[key] }}</span></button>
+          {% else %}<span class="chip"><span class="dot {{ dot }}"></span>{{ label }} <span class="count">{{ counts[key] }}</span></span>{% endif %}
         {% endfor %}
-        {% if filterable %}<span class="muted small filter-hint">Click a badge to filter</span>{% endif %}
       </div>
-
       {% for f in findings %}
-        <article class="card finding sev-border-{{ f.severity }}" data-severity="{{ f.severity }}">
-          <div class="finding-head">
-            <span class="badge sev-{{ f.severity }}">{{ (f.severity or 'note')|upper }}</span>
-            <code>{{ f.file_path }}{% if f.line_number %}:{{ f.line_number }}{% endif %}</code>
+        {% set sev = f.severity or 'note' %}
+        <article class="finding {{ {'critical': 'crit', 'warning': 'warn', 'suggestion': 'sug'}.get(sev, '') }}" data-severity="{{ sev }}">
+          <header><span class="badge{% if sev in ('critical', 'warning', 'suggestion') %} sev-{{ sev }}{% endif %}">{{ sev|capitalize }}</span><code>{{ f.file_path }}{% if f.line_number %}:{{ f.line_number }}{% endif %}</code></header>
+          <div class="qa">
+            <div><h4>What’s wrong</h4><p>{{ f.issue }}</p></div>
+            <div><h4>Why should I care?</h4><p>{{ f.why_it_matters }}</p></div>
+            <div><h4>How do I fix it?</h4><p>{{ f.suggested_fix }}</p></div>
           </div>
-
-          <h3>What’s wrong</h3>
-          <p>{{ f.issue }}</p>
-
-          <h3>Why should I care?</h3>
-          <p>{{ f.why_it_matters }}</p>
-
-          <h3>How do I fix it?</h3>
-          <p>{{ f.suggested_fix }}</p>
         </article>
       {% endfor %}
     {% else %}
-      <div class="card empty">
-        <h2>No issues found ✅</h2>
-        <p>The AI didn’t spot anything worth flagging in this change.</p>
-      </div>
+      <section class="panel empty">{{ ico('check') }}<h3>No issues found</h3><p>The AI didn’t spot anything worth flagging in this change.</p></section>
     {% endif %}
   </section>
 
   {% if history|length > 1 %}
-    <section>
+    <section class="section">
       <h2>Review history</h2>
-      <div class="card table-card">
-        <table>
-          <tbody>
-            {% for r in history[:5] %}{{ history_row(r, pr, review, finding_counts) }}{% endfor %}
-          </tbody>
-        </table>
+      <div class="panel flush">
+        <table class="table"><tbody>{% for r in history[:5] %}{{ history_row(r, review, finding_counts, pr) }}{% endfor %}</tbody></table>
         {% if history|length > 5 %}
-          <details class="older">
-            <summary>Show {{ history|length - 5 }} older review{{ '' if history|length - 5 == 1 else 's' }}</summary>
-            <table>
-              <tbody>
-                {% for r in history[5:] %}{{ history_row(r, pr, review, finding_counts) }}{% endfor %}
-              </tbody>
-            </table>
-          </details>
+          <details class="bar more"><summary>Show {{ history|length - 5 }} older review{{ '' if history|length - 5 == 1 else 's' }}</summary>
+            <table class="table"><tbody>{% for r in history[5:] %}{{ history_row(r, review, finding_counts, pr) }}{% endfor %}</tbody></table></details>
         {% endif %}
       </div>
-      {% if total_reviews > history|length %}
-        <p class="muted small">Showing the {{ history|length }} most recent reviews.</p>
-      {% endif %}
+      {% if total_reviews > history|length %}<p class="faint small">Showing the {{ history|length }} most recent reviews.</p>{% endif %}
     </section>
   {% endif %}
-
 {% endif %}
 {% endblock %}

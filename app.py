@@ -24,7 +24,8 @@ import os
 import secrets
 from datetime import datetime, timedelta
 
-from flask import Flask, abort, flash, g, jsonify, redirect, render_template, request, url_for
+from flask import Flask, abort, flash, g, jsonify, redirect, render_template, request, send_from_directory, url_for
+from werkzeug.exceptions import HTTPException
 from sqlalchemy import func, text
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -34,6 +35,7 @@ from logging_config import setup_logging
 setup_logging(settings.LOG_LEVEL)
 
 import jobs  # noqa: E402  (imported after logging is configured)
+import dashboard_data  # noqa: E402
 import repo_lifecycle as lifecycle  # noqa: E402
 from auth import admin_required, bootstrap_admin, init_auth  # noqa: E402
 from database import db, ensure_schema  # noqa: E402
@@ -119,7 +121,7 @@ def add_security_headers(response):
     headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)  # only our own scripts/styles run
     if settings.FORCE_HTTPS:
         headers.setdefault("Strict-Transport-Security", "max-age=31536000")  # "always use HTTPS" for a year
-    if not request.path.startswith("/static/") and request.path != "/health":
+    if not request.path.startswith("/static/") and request.path not in ("/health", "/favicon.ico"):
         headers["Cache-Control"] = "no-store"                      # private pages aren't cached by browsers
     return response
 
@@ -249,6 +251,14 @@ HISTORY_LIMIT = 50
 
 
 @app.route("/", methods=["GET"])
+def home():
+    """Visitors see the landing page; signed-in users land on the Overview."""
+    if g.get("user") is None:
+        return render_template("landing.html", install_url=settings.GITHUB_APP_INSTALL_URL)
+    return render_template("overview.html", **dashboard_data.overview_data())
+
+
+@app.route("/repositories", methods=["GET"])
 def repos_page():
     repos = Repository.query.all()
 
@@ -465,6 +475,60 @@ def delete_repository(repo_id):
     log.info("repository %s deleted permanently by=%s", full_name, g.user.username)
     flash(f"Deleted {full_name} permanently ({counts['pull_requests']} pull requests, {counts['reviews']} reviews).", "success")
     return redirect(url_for("repos_page"))
+
+
+app.add_template_filter(dashboard_data.time_ago, "timeago")
+
+
+@app.context_processor
+def shell_context():
+    """What the sidebar, repository switcher and queue card need on every signed-in page."""
+    if g.get("user") is None:
+        return {}
+    active = Repository.query.filter(Repository.archived_at.is_(None))
+    return {
+        "nav_repos": active.order_by(func.lower(Repository.owner), func.lower(Repository.name)).limit(30).all(),
+        "nav_repo_count": active.count(),
+        "queue": {"waiting": ReviewJob.query.filter_by(status="queued").count(),
+                  "running": ReviewJob.query.filter_by(status="running").count(), "worker": jobs.worker_alive()},
+    }
+
+
+@app.route("/favicon.ico")
+def favicon():
+    """Browsers (Safari especially) ask for /favicon.ico whatever the page says."""
+    return send_from_directory(app.static_folder, "favicon-32.png", mimetype="image/png", max_age=86400)
+
+
+# ---------------------------------------------------------------
+# Friendly error pages (Phase 9)
+# ---------------------------------------------------------------
+ERROR_COPY = {
+    400: ("That request didn’t look right", "Reload the page and try again."),
+    403: ("You don’t have access to this page", "Your account doesn’t have permission to do that. If you just submitted a form, reload the page and try again. Otherwise ask an admin."),
+    404: ("We can’t find that page", "The link may be old, or the repository may no longer be connected."),
+    405: ("That action isn’t allowed here", "Use the buttons on the page instead of typing the address."),
+    413: ("That request is too large", "Try again with something smaller."),
+    500: ("Something went wrong on our side", "It’s not you. The problem was logged. Try again in a moment."),
+}
+
+
+def _error_response(code):
+    title, message = ERROR_COPY.get(code, ("Something went wrong", "Please try again."))
+    if request.path.startswith("/api/"):
+        return jsonify({"ok": False, "message": title}), code
+    return render_template("error.html", code=code, title=title, message=message), code
+
+
+@app.errorhandler(HTTPException)
+def handle_http_error(error):
+    return _error_response(error.code or 500)
+
+
+@app.errorhandler(500)
+def handle_server_error(error):
+    db.session.rollback()  # never leave a half-finished database session behind
+    return _error_response(500)
 
 
 @app.route("/health", methods=["GET"])

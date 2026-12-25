@@ -1,37 +1,38 @@
 {% extends "base.html" %}
+{% from "_macros.html" import ico, csrf with context %}
 {% block title %}Account · VeriFlow{% endblock %}
-
 {% block content %}
-<div class="card auth-card">
-  {% if forced %}
-    <h1>Choose a new password</h1>
-    <p class="muted">You signed in with a temporary password. Pick your own to continue.</p>
-  {% else %}
-    <h1>Your account</h1>
-    <p class="muted">Signed in as <strong>{{ current_user.username }}</strong> ({{ current_user.role }}).</p>
-  {% endif %}
-
-  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
-
-  <form class="form" method="post" action="{{ url_for('auth.account') }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-    <label for="current_password">{% if forced %}Temporary password{% else %}Current password{% endif %}</label>
-    <input id="current_password" name="current_password" type="password" autocomplete="current-password" required>
-
-    <label for="new_password">New password</label>
-    <input id="new_password" name="new_password" type="password" autocomplete="new-password"
-           minlength="{{ min_password_length }}" required>
-    <p class="muted small field-hint">At least {{ min_password_length }} characters. A few random words work well.</p>
-
-    <label for="confirm_password">Repeat the new password</label>
-    <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" required>
-
-    <button type="submit" class="btn btn-block">Update password</button>
-  </form>
-
-  {% if not forced %}
-    <p class="muted small">Changing your password signs you out on every other device.</p>
-  {% endif %}
+<div class="page-head"><div>
+  {% if forced %}<h1>Choose a new password</h1><p class="muted">You signed in with a temporary password. Pick your own to continue.</p>
+  {% else %}<h1>Account</h1><p class="muted">Your sign-in details and password.</p>{% endif %}
+</div></div>
+{% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+<div class="two-col">
+  <div>
+    <section class="panel">
+      <div class="ident"><span class="avatar lg">{{ current_user.username[:2]|upper }}</span><div class="stack"><b>{{ current_user.username }}</b><span class="faint small">{{ current_user.role|capitalize }}</span></div></div>
+      <dl class="facts">
+        <dt>Role</dt><dd><span class="badge st-ok">{{ current_user.role|capitalize }}</span></dd>
+        <dt>Member since</dt><dd>{{ current_user.created_at.strftime('%d %b %Y') if current_user.created_at else '—' }}</dd>
+        <dt>Last sign-in</dt><dd>{{ current_user.last_login_at.strftime('%d %b %Y, %H:%M') ~ ' UTC' if current_user.last_login_at else '—' }}</dd>
+      </dl>
+    </section>
+    <section class="panel soon">
+      <svg class="ico fill" aria-hidden="true"><use href="#i-github"/></svg>
+      <div class="grow"><b class="small">GitHub account</b><p class="faint small">Sign in with GitHub is coming soon.</p></div>
+      <button class="btn btn-sm" type="button" disabled>Connect</button>
+    </section>
+  </div>
+  <section class="panel">
+    <h3>Change password</h3>
+    <form class="form-stack" method="post" action="{{ url_for('auth.account') }}">
+      {{ csrf() }}
+      <div class="field"><label for="cur">{% if forced %}Temporary password{% else %}Current password{% endif %}</label><input class="input" id="cur" name="current_password" type="password" autocomplete="current-password" required></div>
+      <div class="field"><label for="new">New password</label><input class="input" id="new" name="new_password" type="password" autocomplete="new-password" minlength="{{ min_password_length }}" required><span class="hint">At least {{ min_password_length }} characters. A few random words work well.</span></div>
+      <div class="field"><label for="conf">Repeat the new password</label><input class="input" id="conf" name="confirm_password" type="password" autocomplete="new-password" required></div>
+      <button class="btn btn-primary" type="submit">Update password</button>
+      {% if not forced %}<p class="hint">Changing your password signs you out on every other device.</p>{% endif %}
+    </form>
+  </section>
 </div>
 {% endblock %}

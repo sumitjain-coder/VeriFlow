@@ -1,0 +1,59 @@
+/* Styles for the Phase 9 pages built after the first batch: login, repositories, PR list, admin users, account.
+   Builds on design-system.css + app.css; nothing here overrides them. */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+
+/* ---------- Login ---------- */
+.auth-wrap { position: relative; min-height: 100vh; display: grid; place-items: center; padding: var(--s6) var(--s4); }
+.auth-wrap::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 560px; pointer-events: none;
+  background: radial-gradient(ellipse 55% 70% at 50% -10%, rgba(111,155,255,.22), transparent 70%), radial-gradient(ellipse 30% 40% at 85% 0%, rgba(162,141,255,.14), transparent 70%); }
+.auth-card { position: relative; width: 100%; max-width: 400px; display: grid; gap: var(--s5); padding: var(--s6); border-radius: 20px; border: 1px solid var(--line-2);
+  background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); box-shadow: 0 40px 90px -20px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.1);
+  animation: rise .7s cubic-bezier(.2,.7,.2,1) both; }
+.auth-brand { display: flex; align-items: center; gap: .6rem; font-weight: 600; }
+.auth-card form { display: grid; gap: var(--s4); }
+.divider { display: flex; align-items: center; gap: var(--s3); color: var(--faint); font-size: var(--t-xs); }
+.divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.auth-foot { text-align: center; font-size: var(--t-sm); color: var(--faint); }
+
+/* ---------- Shared bits ---------- */
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); flex-wrap: wrap; margin-bottom: var(--s5); }
+.search-field { position: relative; flex: 1; max-width: 360px; }
+.search-field .ico { position: absolute; left: .8rem; top: 50%; transform: translateY(-50%); color: var(--faint); }
+.search-field .input { padding-left: 2.4rem; }
+.tabs { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.panel.flush { padding: 0; overflow: hidden; }
+.ident { display: flex; align-items: center; gap: var(--s3); }
+.stack { display: grid; gap: 2px; min-width: 0; }
+.stack a { font-weight: 500; }
+.badges { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.right { text-align: right; } .nowrap { white-space: nowrap; }
+
+/* ---------- Repositories ---------- */
+.repo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--s4); }
+.repo-card { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s5); text-decoration: none; transition: border-color .15s, background .15s; }
+.repo-card:hover { border-color: var(--line-2); background: rgba(255,255,255,.05); }
+.repo-card h3 { font-size: var(--t-lg); overflow-wrap: anywhere; }
+.repo-card .badges { margin-top: auto; padding-top: var(--s3); }
+.repo-card.dim { opacity: .85; }
+.section-gap { margin-top: var(--s7); }
+.bar .repo-grid { padding: var(--s4); }
+
+/* ---------- Admin users ---------- */
+.credentials { margin-bottom: var(--s5); border-color: rgba(111,155,255,.5); background: rgba(111,155,255,.07); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: var(--s2) var(--s5); margin-top: var(--s3); align-items: center; }
+.kv code { justify-self: start; padding: .3rem .6rem; font-size: 1rem; user-select: all; }
+.actions { display: flex; gap: var(--s2); justify-content: flex-end; flex-wrap: wrap; }
+.add-user { display: grid; grid-template-columns: 1fr 220px auto; gap: var(--s4); align-items: end; }
+
+/* ---------- Account ---------- */
+.two-col { display: grid; grid-template-columns: 1fr 1.3fr; gap: var(--s4); align-items: start; }
+.avatar.lg { width: 56px; height: 56px; font-size: var(--t-lg); }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: var(--s3) var(--s5); margin: var(--s5) 0 0; font-size: var(--t-sm); }
+.facts dt { color: var(--faint); } .facts dd { margin: 0; }
+.form-stack { display: grid; gap: var(--s4); max-width: 420px; }
+.hint { font-size: var(--t-xs); color: var(--faint); }
+.soon { display: flex; align-items: center; gap: var(--s4); margin-top: var(--s4); }
+.soon .grow { flex: 1; }
+
+@media (max-width: 1000px) { .two-col, .add-user { grid-template-columns: 1fr; } }
+@media (max-width: 720px) { .hide-sm { display: none; } }
