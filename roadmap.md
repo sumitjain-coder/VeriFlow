@@ -4,7 +4,7 @@
 **Approach:** Each phase builds a working, demoable increment. Don't move to the next phase until the current one runs end-to-end.
 **Status legend:** ✅ done · 🧪 built, waiting for your own test run · 🔜 next · 🗓 planned · 💡 backlog
 
-*Last updated at the Phase 10 wrap-up.*
+*Last updated 26 Dec 2026, at the start of Phase 11.*
 
 ---
 
@@ -23,7 +23,7 @@
 | 8a | Hardening for a public server (queue, timeouts, logging, limits, HTTPS, login) | ✅ tested on your machine |
 | 8b | Archive and data lifecycle | ✅ live-tested (repo removed / re-added / renamed events, sync, archive UI, permanent delete). Not yet live-confirmed: `repository.deleted` while still connected, PR close/merge/reopen events, app uninstall |
 | 9 | Frontend redesign | ✅ tested and committed |
-| 10 | Sign in with GitHub and per-user access | 🧪 sign-in and two-user test passed live; final UI check pending |
+| 10 | Sign in with GitHub and per-user access | ✅ two-user test passed live; committed |
 | 11 | Pre-launch readiness | 🔜 |
 | 12 | Deployment | 🗓 |
 | 13 | README, report, and demo | 🗓 |
@@ -323,7 +323,7 @@ Goal: replace the functional-but-basic UI with a polished, production-quality in
 
 ---
 
-## Phase 10 — Sign in with GitHub and Per-User Access 🧪
+## Phase 10 — Sign in with GitHub and Per-User Access ✅
 
 Goal: people sign in with the account they already have, and each person sees only the repositories they have access to on GitHub.
 
@@ -350,7 +350,9 @@ Goal: people sign in with the account they already have, and each person sees on
 - **UI:** GitHub button, avatar and username, filtered Overview, install button, Re-run hidden without write access. Comment header now says VeriFlow.
 - **Limits:** non-admins don’t see disconnected repositories; repositories without a GitHub id need **Check GitHub connections**; a repository appears only after its first review.
 - **Not built:** a dedicated post-install setup page (`/github/setup` refreshes access and opens Repositories).
-- **Still to confirm:** the final UI, the install redirect, and `tests/test_access.py` on the real code.
+- **Live result (26 Dec 2026):** tested with a second GitHub account in incognito. It got a GitHub 404 while the App was private (“Only on this account”). After switching to **Any account**, it signed in and saw an empty state, and `/pr/<id>` isolation passed.
+- **Settings now:** GitHub App is **public**; `GITHUB_APP_INSTALL_URL=https://github.com/apps/sumit-ai-code-reviewer/installations/new` is being enabled in the local `.env` (shows the install buttons).
+- **Before inviting friends:** callback and Setup URLs point to `127.0.0.1`, so sign-in works only on the development machine until deployment (Phase 12).
 
 **Deliverable:** two different GitHub users each see only their own repositories.
 **Checkpoint:** an automated test proving user A can't open user B's PR, review, or job by changing the number in the URL.
@@ -360,6 +362,10 @@ Goal: people sign in with the account they already have, and each person sees on
 ## Phase 11 — Pre-Launch Readiness 🗓
 
 Goal: everything a public host needs that isn't visible in the UI.
+
+**Do first (the App is already public)**
+- **Install allowlist (recommended, not built yet):** review only installations owned by listed GitHub accounts.
+- **Privacy notice** before anyone else’s code is reviewed: what is stored, what goes to Gemini, and that the site admin can see all reviews.
 
 **Code and configuration**
 - **Private key from an environment variable:** hosts have no key file, so the GitHub App key must load from an env var (today it loads from a file path).
@@ -462,7 +468,7 @@ Goal: make the project understandable, defensible, and easy to present.
 | Frontend direction, references, brand | Phase 9 | Decided and built: sleek + beginner-friendly, dark only, Raycast-style soft surfaces, Geist, V-with-dot mark |
 | Sign-in providers | Phase 10 | Decided: GitHub |
 | Keep local accounts after GitHub sign-in? | Phase 10 | Decided: yes, for admins |
-| Public or private GitHub App | Phase 11 | Private until privacy work is done |
+| Public or private GitHub App | Phase 10 | Decided: **public** (friends can use it). Open risks: strangers can install, use the shared Gemini quota and send private code to it. Recommended next: install-owner allowlist, then privacy page |
 | Host and database | Phase 12 | Research current free tiers first |
 | Data retention period | Phase 8b / 11 | Off by default; decide before launch |
 | GitHub comment header rebranded to VeriFlow? | Phase 10 | Done |
