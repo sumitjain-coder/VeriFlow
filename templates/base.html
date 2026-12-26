@@ -60,9 +60,9 @@
       <button class="search" type="button" data-open-palette aria-label="Jump to a repository">{{ ico('search') }}Jump to a repository<span class="kbd">Ctrl K</span></button>
       <div class="top-right">
         <details class="menu">
-          <summary class="who"><span class="avatar">{{ current_user.username[:2]|upper }}</span><span class="name">{{ current_user.username }}</span>{{ ico('chevron') }}</summary>
+          <summary class="who">{% if current_user.avatar_url %}<img class="avatar" src="{{ current_user.avatar_url }}" alt="">{% else %}<span class="avatar">{{ current_user.display_name[:2]|upper }}</span>{% endif %}<span class="name">{{ current_user.display_name }}</span>{{ ico('chevron') }}</summary>
           <div class="pop right">
-            <div class="person"><span class="avatar">{{ current_user.username[:2]|upper }}</span><div><b>{{ current_user.username }}</b><span class="faint small">{{ current_user.role|capitalize }}</span></div></div>
+            <div class="person">{% if current_user.avatar_url %}<img class="avatar" src="{{ current_user.avatar_url }}" alt="">{% else %}<span class="avatar">{{ current_user.display_name[:2]|upper }}</span>{% endif %}<div><b>{{ current_user.display_name }}</b><span class="faint small">{{ current_user.role|capitalize }}</span></div></div>
             <hr>
             <a href="{{ url_for('auth.account') }}">{{ ico('user') }}Account settings</a>
             {% if current_user.is_admin %}<a href="{{ url_for('auth.users_page') }}">{{ ico('users') }}Manage users</a>{% endif %}

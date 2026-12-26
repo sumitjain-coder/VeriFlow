@@ -4,7 +4,7 @@
 **Approach:** Each phase builds a working, demoable increment. Don't move to the next phase until the current one runs end-to-end.
 **Status legend:** ✅ done · 🧪 built, waiting for your own test run · 🔜 next · 🗓 planned · 💡 backlog
 
-*Last updated after Phase 9.*
+*Last updated at the Phase 10 wrap-up.*
 
 ---
 
@@ -22,9 +22,9 @@
 | 7 | Context quality: **7a** full-file context, **7b** impact analysis | ✅ tested on a real repo (test plan completed) |
 | 8a | Hardening for a public server (queue, timeouts, logging, limits, HTTPS, login) | ✅ tested on your machine |
 | 8b | Archive and data lifecycle | ✅ live-tested (repo removed / re-added / renamed events, sync, archive UI, permanent delete). Not yet live-confirmed: `repository.deleted` while still connected, PR close/merge/reopen events, app uninstall |
-| 9 | Frontend redesign | 🧪 built and live-tested; ready for your final test run of the last four items (favicon, forced-password screen, error pages, mobile drawer) |
-| 10 | Sign in with GitHub and per-user access | 🔜 |
-| 11 | Pre-launch readiness | 🗓 |
+| 9 | Frontend redesign | ✅ tested and committed |
+| 10 | Sign in with GitHub and per-user access | 🧪 sign-in and two-user test passed live; final UI check pending |
+| 11 | Pre-launch readiness | 🔜 |
 | 12 | Deployment | 🗓 |
 | 13 | README, report, and demo | 🗓 |
 | 14+ | Backlog | 💡 |
@@ -51,6 +51,8 @@
 | `impact_analyzer.py` | 7b: changed functions/classes and where else they are used |
 | `diff_utils.py` | Maps file line numbers to GitHub diff positions (inline comments) |
 | `repo_lifecycle.py` | 8b: archive/reconnect, GitHub sync, repository events, PR state, permanent delete, retention |
+| `github_oauth.py`, `access.py` | 10: GitHub sign-in, and who may see or re-run what |
+| `tests/test_access.py` | 10: one user can’t reach another’s repository, PR or job |
 | `models.py`, `database.py`, `persistence.py` | Tables, schema upgrades, saving reviews |
 | `settings.py`, `logging_config.py` | All tunable values from `.env`; structured logging |
 | `gunicorn.conf.py`, `Procfile` | Production server settings and start command |
@@ -278,7 +280,7 @@ Goal: the dashboard stays truthful when repositories are deleted, renamed, or un
 
 ---
 
-## Phase 9 — Frontend Redesign 🧪
+## Phase 9 — Frontend Redesign ✅
 
 Goal: replace the functional-but-basic UI with a polished, production-quality interface. **We agree on the direction together before any code is written.**
 
@@ -321,7 +323,7 @@ Goal: replace the functional-but-basic UI with a polished, production-quality in
 
 ---
 
-## Phase 10 — Sign in with GitHub and Per-User Access 🗓
+## Phase 10 — Sign in with GitHub and Per-User Access 🧪
 
 Goal: people sign in with the account they already have, and each person sees only the repositories they have access to on GitHub.
 
@@ -339,6 +341,16 @@ Goal: people sign in with the account they already have, and each person sees on
 7. **Sign-in page and header** show the GitHub avatar and username (styled in the new design).
 
 **Already in place from Phase 9:** a disabled "Continue with GitHub" button on the login page, a "Connect" row on the account page, the landing page's install button (via `GITHUB_APP_INSTALL_URL`), and an avatar/username slot in the account menu. Phase 10 wires them up.
+
+**As built:**
+- **Sign-in:** OAuth authorization-code flow with a single-use `state`; the user token is used once and never stored.
+- **Access:** admins see everything; GitHub users see repositories both they and the App can access (`user_repo_access`). Re-run needs write access. Unauthorized pages return 404.
+- **Freshness:** GitHub sessions expire after `GITHUB_ACCESS_MINUTES` (60), so access changes can take that long to apply.
+- **Accounts:** local accounts are kept for admins; local members see no repositories.
+- **UI:** GitHub button, avatar and username, filtered Overview, install button, Re-run hidden without write access. Comment header now says VeriFlow.
+- **Limits:** non-admins don’t see disconnected repositories; repositories without a GitHub id need **Check GitHub connections**; a repository appears only after its first review.
+- **Not built:** a dedicated post-install setup page (`/github/setup` refreshes access and opens Repositories).
+- **Still to confirm:** the final UI, the install redirect, and `tests/test_access.py` on the real code.
 
 **Deliverable:** two different GitHub users each see only their own repositories.
 **Checkpoint:** an automated test proving user A can't open user B's PR, review, or job by changing the number in the URL.
@@ -448,12 +460,12 @@ Goal: make the project understandable, defensible, and easy to present.
 | Decision | When | My current suggestion |
 |---|---|---|
 | Frontend direction, references, brand | Phase 9 | Decided and built: sleek + beginner-friendly, dark only, Raycast-style soft surfaces, Geist, V-with-dot mark |
-| Sign-in providers | Phase 10 | GitHub only |
-| Keep local accounts after GitHub sign-in? | Phase 10 | Keep one admin break-glass account |
+| Sign-in providers | Phase 10 | Decided: GitHub |
+| Keep local accounts after GitHub sign-in? | Phase 10 | Decided: yes, for admins |
 | Public or private GitHub App | Phase 11 | Private until privacy work is done |
 | Host and database | Phase 12 | Research current free tiers first |
 | Data retention period | Phase 8b / 11 | Off by default; decide before launch |
-| GitHub comment header ("🤖 AI Code Review") rebranded to VeriFlow? | Phase 10 | Yes. Not done in Phase 9; it's a small change in `review_service.py` |
+| GitHub comment header rebranded to VeriFlow? | Phase 10 | Done |
 
 ---
 

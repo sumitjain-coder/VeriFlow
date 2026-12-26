@@ -60,6 +60,7 @@ GITHUB_APP_INSTALL_URL = os.getenv("GITHUB_APP_INSTALL_URL", "")
 GEMINI_TIMEOUT_SECONDS = _int("GEMINI_TIMEOUT_SECONDS", 60)   # one request; a hard deadline wraps it
 
 # --- Accounts and login ---
+GITHUB_ACCESS_MINUTES = _int("GITHUB_ACCESS_MINUTES", 60)   # then sign in again, refreshing repo access
 SESSION_HOURS = _int("SESSION_HOURS", 12)
 MIN_PASSWORD_LENGTH = _int("MIN_PASSWORD_LENGTH", 10)
 LOGIN_MAX_FAILURES = _int("LOGIN_MAX_FAILURES", 5)         # per username, inside the window below

@@ -5,6 +5,7 @@
 {% block content %}
 <div class="page-head">
   <div><h1>Repositories</h1><p class="muted">Every repository where VeriFlow is installed and has reviewed at least one pull request.</p></div>
+  {% if install_url %}<a class="btn" href="{{ install_url }}" rel="noopener">{{ ico('github') }}Install or add repositories</a>{% endif %}
   {% if current_user.is_admin %}<form class="inline" method="post" action="{{ url_for('sync_connections') }}">{{ csrf() }}<button class="btn" type="submit" title="Asks GitHub which repositories VeriFlow can still reach, and updates this page to match">{{ ico('sync') }}Check GitHub connections</button></form>{% endif %}
 </div>
 

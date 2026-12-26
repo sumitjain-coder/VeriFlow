@@ -15,18 +15,18 @@
 <main class="auth-wrap">
   <div class="auth-card">
     <a class="auth-brand" href="{{ url_for('home') }}"><span class="mark"><svg class="ico" aria-hidden="true"><use href="#i-mark"/></svg></span>VeriFlow</a>
-    <div><h1>Sign in</h1><p class="muted small">Use the account an admin created for you.</p></div>
+    <div><h1>Sign in</h1><p class="muted small">Use your GitHub account to see your repositories.</p></div>
     {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+    <a class="btn btn-primary btn-block" href="{{ url_for('github_auth.start', next=next_url) }}"><svg class="ico fill" aria-hidden="true"><use href="#i-github"/></svg>Continue with GitHub</a>
+    <div class="divider">or use a local account</div>
     <form action="{{ url_for('auth.login') }}" method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="next" value="{{ next_url }}">
-      <div class="field"><label for="username">Username</label><input class="input" id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required autofocus></div>
+      <div class="field"><label for="username">Username</label><input class="input" id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required></div>
       <div class="field"><label for="password">Password</label><input class="input" id="password" name="password" type="password" autocomplete="current-password" required></div>
-      <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+      <button class="btn btn-block" type="submit">Sign in</button>
     </form>
-    <div class="divider">or</div>
-    <button class="btn btn-block" type="button" disabled><svg class="ico fill" aria-hidden="true"><use href="#i-github"/></svg>Continue with GitHub<span class="badge st-pending">Soon</span></button>
-    <p class="auth-foot">There is no public sign-up. Ask an admin if you need an account.</p>
+    <p class="auth-foot">Local accounts are for administrators.</p>
   </div>
 </main>
 </body>

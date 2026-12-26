@@ -24,6 +24,7 @@ import logging
 import os
 import re
 import secrets
+import time
 from datetime import datetime, timedelta
 from functools import wraps
 
@@ -117,7 +118,9 @@ def _load_user():
     if not uid:
         return
     user = db.session.get(User, uid)
-    if user and user.is_active and hmac.compare_digest(session.get("pws", ""), _stamp(user)):
+    expired = bool(user and user.github_id
+                   and time.time() - session.get("gh_at", 0) > settings.GITHUB_ACCESS_MINUTES * 60)
+    if user and user.is_active and not expired and hmac.compare_digest(session.get("pws", ""), _stamp(user)):
         g.user = user
     else:
         session.clear()  # disabled, deleted, or password changed since this session started
@@ -131,7 +134,7 @@ def enforce_login():
         return None
 
     _load_user()
-    if path == "/login":
+    if path in ("/login", "/auth/github/login", "/auth/github/callback", "/github/setup"):
         return None
 
     if g.user is None:
@@ -312,6 +315,8 @@ def reset_user_password(user_id):
     user = db.session.get(User, user_id) or abort(404)
     if user.id == g.user.id:
         return _users_page(error="Change your own password from the Account page.", status=400)
+    if user.github_id:
+        return _users_page(error="This account signs in with GitHub and has no password.", status=400)
 
     temp_password = secrets.token_urlsafe(9)
     user.password_hash = hash_password(temp_password)

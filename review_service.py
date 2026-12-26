@@ -106,7 +106,7 @@ def _impact_status_line(impact):
 
 def _build_summary_body(review, unmapped_findings, scope_note="", impact_note=""):
     body = (
-        "## 🤖 AI Code Review\n\n"
+        "## 🤖 VeriFlow Code Review\n\n"
         f"**Summary:** {review.get('plain_english_summary')}\n\n"
         f"**Impact:** {review.get('impact_summary')}\n"
     )

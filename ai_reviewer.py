@@ -219,7 +219,7 @@ def format_review_as_markdown(review):
     comment (GitHub renders Markdown in comments).
     """
     lines = []
-    lines.append("## 🤖 AI Code Review\n")
+    lines.append("## 🤖 VeriFlow Code Review\n")
     lines.append(f"**Summary:** {review['plain_english_summary']}\n")
     lines.append(f"**Impact:** {review['impact_summary']}\n")
 

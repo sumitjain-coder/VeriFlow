@@ -21,13 +21,13 @@
     </div>
   </div>
   <div class="rerun">
-    <button id="rerun-btn" class="btn" type="button" data-pr-id="{{ pr.id }}"{% if repo.archived_at %} data-archived="1" disabled{% endif %}>{{ ico('sync') }}Re-run review</button>
-    <p id="rerun-status" class="muted small" role="status">{% if repo.archived_at %}No longer connected, so it can’t be re-run.{% endif %}</p>
+    {% if can_rerun %}<button id="rerun-btn" class="btn" type="button" data-pr-id="{{ pr.id }}"{% if repo.archived_at %} data-archived="1" disabled{% endif %}>{{ ico('sync') }}Re-run review</button>{% endif %}
+    <p id="rerun-status" class="muted small" role="status">{% if repo.archived_at %}No longer connected, so it can’t be re-run.{% elif not can_rerun %}Re-running needs write access on GitHub.{% endif %}</p>
   </div>
 </div>
 
 {% if not review %}
-  <section class="panel empty">{{ ico('pr') }}<h3>No review saved yet</h3><p>Click “Re-run review” to generate one.</p></section>
+  <section class="panel empty">{{ ico('pr') }}<h3>No review saved yet</h3><p>{% if can_rerun %}Click “Re-run review” to generate one.{% else %}It will appear after the next push.{% endif %}</p></section>
 {% else %}
   {% if scope %}
     {% set analysed = scope.full|length + scope.windowed|length %}{% set not_reviewed = scope.skipped|length + scope.not_reviewed|length %}

@@ -8,9 +8,11 @@ Numbers are bucketed in Python (a week of reviews is a few hundred rows at most)
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import func
+from flask import g
+from sqlalchemy import func, true
 
 import settings
+from access import visible_repos
 from database import db
 from models import PullRequest, Repository, Review, ReviewFinding, ReviewJob
 
@@ -39,7 +41,7 @@ def _chunks(values, size=500):
         yield values[start:start + size]
 
 
-def _latest_review_rows():
+def _latest_review_rows(repo_ids):
     """The newest review of every pull request, with its PR and repository."""
     newest_ids = [row[0] for row in db.session.query(func.max(Review.id)).group_by(Review.pr_id).all()]
     rows = []
@@ -49,7 +51,7 @@ def _latest_review_rows():
                              PullRequest.state, Repository.owner, Repository.name, Repository.archived_at)
             .join(PullRequest, PullRequest.id == Review.pr_id)
             .join(Repository, Repository.id == PullRequest.repo_id)
-            .filter(Review.id.in_(chunk)).all()
+            .filter(Review.id.in_(chunk), Repository.id.in_(repo_ids)).all()
         )
     return rows, newest_ids
 
@@ -89,6 +91,9 @@ def _severity_bar(totals):
 
 
 def overview_data():
+    visible = visible_repos().with_entities(Repository.id, Repository.github_repo_id).all()
+    repo_ids = [row[0] for row in visible]
+    github_ids = [row[1] for row in visible if row[1]]
     now = datetime.utcnow()
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
     week_start = today - timedelta(days=6)
@@ -98,7 +103,9 @@ def overview_data():
     per_day = {week_start + timedelta(days=i): 0 for i in range(7)}
     this_week = last_week = 0
     week_pr_ids = set()
-    for _id, pr_id, created in db.session.query(Review.id, Review.pr_id, Review.created_at).filter(Review.created_at >= prev_start).all():
+    for _id, pr_id, created in db.session.query(Review.id, Review.pr_id, Review.created_at)\
+            .join(PullRequest, PullRequest.id == Review.pr_id)\
+            .filter(Review.created_at >= prev_start, PullRequest.repo_id.in_(repo_ids)).all():
         if created >= week_start:
             this_week += 1
             week_pr_ids.add(pr_id)
@@ -112,7 +119,7 @@ def overview_data():
         delta = {"text": "No reviews the week before" if this_week else "Nothing yet this week", "bad": False}
 
     # ---- findings: the newest review of each PR (connected repositories only) ----
-    rows, newest_ids = _latest_review_rows()
+    rows, newest_ids = _latest_review_rows(repo_ids)
     counts = _severity_counts(newest_ids)
     totals = {k: 0 for k in SEVERITIES}
     critical_repos, attention, open_this_week = set(), [], 0
@@ -139,28 +146,30 @@ def overview_data():
             "reviews_week": this_week, "delta": delta, "prs_week": len(week_pr_ids), "open_week": open_this_week,
             "critical": totals["critical"], "critical_repos": len(critical_repos),
             "quota_used": used, "quota_limit": settings.MAX_REVIEWS_PER_DAY,
-            "repo_count": Repository.query.filter(Repository.archived_at.is_(None)).count(),
+            "repo_count": visible_repos().filter(Repository.archived_at.is_(None)).count(),
         },
         "bars": _chart(sorted(per_day.items())),
         "severity_totals": totals, "severity_total": sum(totals.values()), "severity_segments": _severity_bar(totals),
         "attention": attention[:5],
-        "activity": _activity(now),
+        "activity": _activity(now, repo_ids, github_ids),
     }
 
 
-def _activity(now):
+def _activity(now, repo_ids, github_ids):
     events = []
     recent = (db.session.query(Review.id, Review.created_at, PullRequest.pr_number, Repository.owner, Repository.name)
               .join(PullRequest, PullRequest.id == Review.pr_id).join(Repository, Repository.id == PullRequest.repo_id)
+              .filter(Repository.id.in_(repo_ids))
               .order_by(Review.created_at.desc(), Review.id.desc()).limit(6).all())
     found = _severity_counts([r[0] for r in recent])
     for review_id, created, number, owner, name in recent:
         n = sum(found.get(review_id, {}).values())
         events.append({"icon": "check", "when": created, "text": f"Review finished for {owner}/{name} #{number}",
                        "sub": f"{n} finding{'' if n == 1 else 's'}"})
-    for repo in Repository.query.filter(Repository.archived_at.isnot(None)).order_by(Repository.archived_at.desc()).limit(3).all():
+    for repo in visible_repos().filter(Repository.archived_at.isnot(None)).order_by(Repository.archived_at.desc()).limit(3).all():
         events.append({"icon": "archive", "when": repo.archived_at, "text": f"{repo.owner}/{repo.name} is no longer connected", "sub": ""})
-    for job in ReviewJob.query.filter_by(source="rerun", status="done").order_by(ReviewJob.finished_at.desc()).limit(3).all():
+    for job in ReviewJob.query.filter_by(source="rerun", status="done")\
+            .filter(ReviewJob.github_repo_id.in_(github_ids) if not g.user.is_admin else true()).order_by(ReviewJob.finished_at.desc()).limit(3).all():
         events.append({"icon": "sync", "when": job.finished_at, "sub": "",
                        "text": f"{job.requested_by or 'Someone'} re-ran {job.owner}/{job.repo_name} #{job.pr_number}"})
     events = [e for e in events if e["when"] is not None]

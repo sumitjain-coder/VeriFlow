@@ -24,8 +24,12 @@ SCHEMA_UPGRADES = [
     ("repositories", "archived_at", "DATETIME NULL"),        # 8b
     ("pull_requests", "state", "VARCHAR(20) NULL"),          # 8b
     ("review_jobs", "github_repo_id", "BIGINT NULL"),        # 8b
+    ("users", "github_id", "BIGINT NULL"),                   # 10
+    ("users", "github_login", "VARCHAR(255) NULL"),          # 10
+    ("users", "avatar_url", "VARCHAR(500) NULL"),            # 10
 ]
-UNIQUE_INDEXES = [("repositories", "uq_repositories_github_repo_id", "github_repo_id")]
+UNIQUE_INDEXES = [("repositories", "uq_repositories_github_repo_id", "github_repo_id"),
+                  ("users", "uq_users_github_id", "github_id")]
 
 
 def ensure_schema():

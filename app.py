@@ -37,6 +37,8 @@ setup_logging(settings.LOG_LEVEL)
 import jobs  # noqa: E402  (imported after logging is configured)
 import dashboard_data  # noqa: E402
 import repo_lifecycle as lifecycle  # noqa: E402
+from access import can_view, can_write, visible_repos  # noqa: E402
+from github_oauth import github_bp  # noqa: E402
 from auth import admin_required, bootstrap_admin, init_auth  # noqa: E402
 from database import db, ensure_schema  # noqa: E402
 from models import PullRequest, Repository, Review, ReviewFinding, ReviewJob  # noqa: E402
@@ -104,10 +106,11 @@ def redirect_to_https():
 
 
 init_auth(app)  # login gate + CSRF protection + account pages
+app.register_blueprint(github_bp)
 
 
 CONTENT_SECURITY_POLICY = (
-    "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+    "default-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com; style-src 'self'; script-src 'self'; "
     "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
 )
 
@@ -260,7 +263,7 @@ def home():
 
 @app.route("/repositories", methods=["GET"])
 def repos_page():
-    repos = Repository.query.all()
+    repos = visible_repos().all()
 
     # Three small aggregate queries instead of looping over every PR
     # and review in Python, so this page stays fast as data grows.
@@ -308,13 +311,14 @@ def repos_page():
     active_cards = [card for card in repo_cards if not card["repo"].archived_at]
     archived_cards = sorted((card for card in repo_cards if card["repo"].archived_at),
                             key=lambda card: card["repo"].archived_at, reverse=True)
-    return render_template("repos.html", repo_cards=active_cards, archived_cards=archived_cards)
+    return render_template("repos.html", repo_cards=active_cards, archived_cards=archived_cards,
+                           install_url=settings.GITHUB_APP_INSTALL_URL)
 
 
 @app.route("/repo/<int:repo_id>", methods=["GET"])
 def repo_page(repo_id):
     repo = db.session.get(Repository, repo_id)
-    if repo is None:
+    if not can_view(repo):
         abort(404)
 
     page = request.args.get("page", 1, type=int)
@@ -346,7 +350,7 @@ def repo_page(repo_id):
 @app.route("/pr/<int:pr_id>", methods=["GET"])
 def review_page(pr_id):
     pr = db.session.get(PullRequest, pr_id)
-    if pr is None:
+    if pr is None or not can_view(pr.repository):
         abort(404)
 
     history = (
@@ -406,6 +410,7 @@ def review_page(pr_id):
         finding_counts=finding_counts,
         scope=scope,
         impact=impact,
+        can_rerun=can_write(pr.repository),
     )
 
 
@@ -415,17 +420,19 @@ def review_page(pr_id):
 @app.route("/api/pr/<int:pr_id>/rerun", methods=["POST"])
 def rerun_review(pr_id):
     pr = db.session.get(PullRequest, pr_id)
-    if pr is None:
+    if pr is None or not can_view(pr.repository):
         return jsonify({"ok": False, "message": "Pull request not found."}), 404
 
     repo = pr.repository
+    if not can_write(repo):
+        return jsonify({"ok": False, "message": "You need write access on GitHub to re-run reviews."}), 403
     if repo.archived_at is not None:
         return jsonify({"ok": False, "message": "This repository is no longer connected, so its reviews can't be re-run."}), 409
     job, created = jobs.enqueue_review(
         source="rerun", owner=repo.owner, repo_name=repo.name, installation_id=repo.installation_id,
         pr_number=pr.pr_number, pr_title=pr.title, pr_author=pr.author,
         post_to_github=False,  # dashboard re-runs don't spam the PR
-        requested_by=g.user.username, github_repo_id=repo.github_repo_id,
+        requested_by=g.user.display_name, github_repo_id=repo.github_repo_id,
     )
     jobs.start_worker(app)
     payload = jobs.job_status_payload(job)
@@ -436,7 +443,8 @@ def rerun_review(pr_id):
 @app.route("/api/jobs/<int:job_id>", methods=["GET"])
 def job_status(job_id):
     job = db.session.get(ReviewJob, job_id)
-    if job is None:
+    if job is None or not (g.user.is_admin or (job.github_repo_id and can_view(
+            Repository.query.filter_by(github_repo_id=job.github_repo_id).first()))):
         return jsonify({"ok": False, "status": "failed", "message": "Review job not found."}), 404
     return jsonify(jobs.job_status_payload(job))
 
@@ -485,7 +493,7 @@ def shell_context():
     """What the sidebar, repository switcher and queue card need on every signed-in page."""
     if g.get("user") is None:
         return {}
-    active = Repository.query.filter(Repository.archived_at.is_(None))
+    active = visible_repos().filter(Repository.archived_at.is_(None))
     return {
         "nav_repos": active.order_by(func.lower(Repository.owner), func.lower(Repository.name)).limit(30).all(),
         "nav_repo_count": active.count(),

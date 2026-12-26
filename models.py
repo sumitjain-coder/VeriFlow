@@ -96,10 +96,26 @@ class User(db.Model):
     must_change_password = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     last_login_at = db.Column(db.DateTime)
+    github_id = db.Column(db.BigInteger, unique=True)   # NULL for local accounts
+    github_login = db.Column(db.String(255))
+    avatar_url = db.Column(db.String(500))
+
+    @property
+    def display_name(self):
+        return self.github_login or self.username
 
     @property
     def is_admin(self):
         return self.role == "admin"
+
+
+class UserRepoAccess(db.Model):
+    """Cached from GitHub at each sign-in: which repositories a user may see."""
+    __tablename__ = "user_repo_access"
+
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), primary_key=True)
+    github_repo_id = db.Column(db.BigInteger, primary_key=True, autoincrement=False)
+    can_write = db.Column(db.Boolean, nullable=False, default=False)
 
 
 class LoginAttempt(db.Model):

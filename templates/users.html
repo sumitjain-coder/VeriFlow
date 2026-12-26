@@ -3,7 +3,7 @@
 {% set active = 'users' %}
 {% block title %}Users · VeriFlow{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Users</h1><p class="muted">Only admins see this page. There is no public sign-up: create each account here and share the temporary password. The person must change it at first sign-in.</p></div></div>
+<div class="page-head"><div><h1>Users</h1><p class="muted">Only admins see this page. There is no public sign-up: people sign in with GitHub and appear here automatically. Create local accounts only for administrators.</p></div></div>
 {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
 {% if new_credentials %}
   <section class="panel credentials" aria-label="New account details">
@@ -18,14 +18,14 @@
     <tbody>
       {% for u in users %}
         <tr>
-          <td><div class="ident"><span class="avatar">{{ u.username[:2]|upper }}</span><span>{{ u.username }}{% if u.id == current_user.id %} <span class="faint small">(you)</span>{% endif %}</span></div></td>
+          <td><div class="ident"><span class="avatar">{{ u.display_name[:2]|upper }}</span><span>{{ u.display_name }}{% if u.github_id %} <span class="faint small">GitHub</span>{% endif %}{% if u.id == current_user.id %} <span class="faint small">(you)</span>{% endif %}</span></div></td>
           <td>{{ u.role|capitalize }}</td>
           <td>{% if not u.is_active %}<span class="badge sev-critical">Disabled</span>{% elif u.must_change_password %}<span class="badge st-pending">Temporary password</span>{% else %}<span class="badge st-ok">Active</span>{% endif %}</td>
           <td class="muted hide-sm">{% if u.last_login_at %}{{ u.last_login_at.strftime('%d %b %Y, %H:%M') }} UTC{% else %}Never{% endif %}</td>
           <td class="right">
             {% if u.id != current_user.id %}
               <div class="actions">
-                <form class="inline" method="post" action="{{ url_for('auth.reset_user_password', user_id=u.id) }}">{{ csrf() }}<button class="btn btn-sm" type="submit">Reset password</button></form>
+                {% if not u.github_id %}<form class="inline" method="post" action="{{ url_for('auth.reset_user_password', user_id=u.id) }}">{{ csrf() }}<button class="btn btn-sm" type="submit">Reset password</button></form>{% endif %}
                 <form class="inline" method="post" action="{{ url_for('auth.toggle_user', user_id=u.id) }}">{{ csrf() }}<button class="btn btn-sm" type="submit">{{ 'Disable' if u.is_active else 'Enable' }}</button></form>
               </div>
             {% else %}<span class="faint small">This is you</span>{% endif %}
@@ -40,7 +40,7 @@
   <form class="panel add-user" method="post" action="{{ url_for('auth.create_user') }}">
     {{ csrf() }}
     <div class="field"><label for="new-username">Username</label><input class="input" id="new-username" name="username" type="text" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" required></div>
-    <div class="field"><label for="new-role">Role</label><select class="input" id="new-role" name="role"><option value="member">Member (view and re-run)</option><option value="admin">Admin (also manages users)</option></select></div>
+    <div class="field"><label for="new-role">Role</label><select class="input" id="new-role" name="role"><option value="member">Member (no repository access)</option><option value="admin">Admin (full access)</option></select></div>
     <button class="btn btn-primary" type="submit">Create account</button>
   </form>
 </section>
