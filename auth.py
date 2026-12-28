@@ -133,6 +133,9 @@ def enforce_login():
     if path.startswith("/static/") or path in ("/health", "/webhook", "/favicon.ico"):
         return None
 
+    if path == "/privacy":
+        return None
+
     _load_user()
     if path in ("/login", "/auth/github/login", "/auth/github/callback", "/github/setup"):
         return None

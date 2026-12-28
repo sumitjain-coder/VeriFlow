@@ -212,6 +212,11 @@ def process_job(job):
     log.info("job=%s started repo=%s/%s pr=%s source=%s attempt=%s",
              job.id, job.owner, job.repo_name, job.pr_number, job.source, job.attempts)
     try:
+        if not settings.owner_allowed(job.owner):
+            log.warning("job=%s skipped: owner=%s is not allowed", job.id, job.owner)
+            _finish(job.id, "skipped", "This GitHub account isn't on the allowed list for reviews.")
+            return
+
         reason = _limit_reason(job)
         if reason:
             log.warning("job=%s skipped: %s", job.id, reason)

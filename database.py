@@ -8,15 +8,19 @@ Flask/SQLAlchemy tangle called "circular imports."
 
 import logging
 
+from flask_migrate import Migrate, stamp, upgrade
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import inspect, text
 
 db = SQLAlchemy()
+migrate = Migrate()
+BASELINE = "0001"
+BASELINE_TABLES = ("repositories", "pull_requests", "reviews", "review_findings",
+                   "users", "user_repo_access", "login_attempts", "review_jobs")
 log = logging.getLogger("veriflow.database")
 
 
-# Columns added after a table was first created. db.create_all() builds NEW tables
-# but never changes existing ones, so older databases get these added here.
+# Only for databases created before migrations existed. New schema changes go in migrations/.
 SCHEMA_UPGRADES = [
     ("reviews", "scope_json", "TEXT NULL"),                  # 7a
     ("reviews", "impact_json", "TEXT NULL"),                 # 7b
@@ -32,13 +36,21 @@ UNIQUE_INDEXES = [("repositories", "uq_repositories_github_repo_id", "github_rep
                   ("users", "uq_users_github_id", "github_id")]
 
 
-def ensure_schema():
+def upgrade_database():
     """
-    Brings an OLDER database up to date. Safe to run on every start: it only
-    changes what is missing. Real projects use a migration tool (Alembic /
-    Flask-Migrate) for this; Phase 11 replaces this helper with one.
-    Call inside an app context.
+    Runs at startup, inside an app context. A database from before migrations is
+    brought to the baseline once and marked as such; then pending migrations run.
     """
+    tables = inspect(db.engine).get_table_names()
+    if "repositories" in tables and "alembic_version" not in tables:
+        db.metadata.create_all(db.engine, tables=[db.metadata.tables[name] for name in BASELINE_TABLES])
+        _upgrade_legacy_schema()
+        stamp(revision=BASELINE)
+        log.info("existing database adopted at migration %s", BASELINE)
+    upgrade()
+
+
+def _upgrade_legacy_schema():
     for table, column, definition in SCHEMA_UPGRADES:
         existing = {col["name"] for col in inspect(db.engine).get_columns(table)}
         if column not in existing:

@@ -43,6 +43,15 @@ FORCE_HTTPS = _bool("FORCE_HTTPS", IS_PRODUCTION)
 MAX_REVIEWS_PER_DAY = _int("MAX_REVIEWS_PER_DAY", 30)                  # all repos together; 0 = no limit
 MAX_REVIEWS_PER_REPO_PER_DAY = _int("MAX_REVIEWS_PER_REPO_PER_DAY", 15)  # per repository; 0 = no limit
 
+# --- Who may use the review service (the GitHub App is public) ---
+# Comma-separated GitHub users/organisations whose repositories get reviewed. Empty = nobody; * = everyone.
+ALLOWED_INSTALL_OWNERS = {name.strip().lower() for name in os.getenv("ALLOWED_INSTALL_OWNERS", "").split(",") if name.strip()}
+
+
+def owner_allowed(owner):
+    return "*" in ALLOWED_INSTALL_OWNERS or (owner or "").lower() in ALLOWED_INSTALL_OWNERS
+
+
 # --- Background job queue ---
 JOB_STALE_MINUTES = _int("JOB_STALE_MINUTES", 10)   # a 'running' job older than this is presumed dead
 JOB_MAX_ATTEMPTS = _int("JOB_MAX_ATTEMPTS", 3)      # a job that keeps getting interrupted is abandoned

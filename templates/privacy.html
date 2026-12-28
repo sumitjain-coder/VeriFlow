@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy · VeriFlow</title>
+  {% include "_favicon.html" %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='design-system.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='privacy.css') }}">
+</head>
+<body>
+<main class="legal-page">
+  <p><a href="{{ url_for('home') }}">← VeriFlow</a></p>
+  <h1>Privacy notice</h1>
+  <p>Last updated 28 December 2026. VeriFlow is a college project run by Sumit Jain.</p>
+
+  <h2>Do not use it with sensitive code</h2>
+  <p>Reviews are written by Google’s Gemini API, currently on its free tier. Google may use what is sent to improve its products, and human reviewers may read it. Don’t connect repositories that hold secrets, personal data or confidential code. See <a href="https://ai.google.dev/gemini-api/terms" rel="noopener">Google’s Gemini API terms</a>.</p>
+
+  <h2>What is sent to Google</h2>
+  <p>For each reviewed pull request: the changes, surrounding code from the changed files (sometimes whole files), and lines elsewhere in the repository that use the changed functions. Only accounts approved by the operator get reviews.</p>
+
+  <h2>What VeriFlow stores</h2>
+  <ul>
+    <li>Repository names, and pull request titles, numbers and authors.</li>
+    <li>Reviews and findings, which can quote short pieces of your code.</li>
+    <li>Your GitHub id, username, avatar address, last sign-in time, and which repositories you can access. Your GitHub access token is not stored.</li>
+    <li>For local accounts, a username and a password hash.</li>
+    <li>Server logs and failed sign-ins, which include IP addresses.</li>
+  </ul>
+  <p>VeriFlow uses a cookie only to keep you signed in.</p>
+
+  <h2>Who can see it</h2>
+  <p>Signed-in users see reviews for repositories they can access on GitHub. The operator and other site administrators can see everything.</p>
+
+  <h2>Keeping and deleting data</h2>
+  <p>Uninstalling the app stops new reviews but does <b>not</b> delete past ones. To have your data deleted, email <a href="mailto:sumitjain145518@gmail.com">sumitjain145518@gmail.com</a> from an address that lets us confirm it is yours, naming your GitHub account. Comments already posted on GitHub stay there until you delete them.</p>
+</main>
+</body>
+</html>

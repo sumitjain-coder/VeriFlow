@@ -40,7 +40,7 @@ import repo_lifecycle as lifecycle  # noqa: E402
 from access import can_view, can_write, visible_repos  # noqa: E402
 from github_oauth import github_bp  # noqa: E402
 from auth import admin_required, bootstrap_admin, init_auth  # noqa: E402
-from database import db, ensure_schema  # noqa: E402
+from database import db, migrate, upgrade_database  # noqa: E402
 from models import PullRequest, Repository, Review, ReviewFinding, ReviewJob  # noqa: E402
 
 log = logging.getLogger("veriflow.app")
@@ -87,10 +87,10 @@ if settings.TRUST_PROXY:
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 db.init_app(app)
+migrate.init_app(app, db, directory=os.path.join(os.path.dirname(os.path.abspath(__file__)), "migrations"))
 
 with app.app_context():
-    db.create_all()      # creates any missing tables (users, review_jobs, ... are new in 8a)
-    ensure_schema()      # adds newer columns to tables that already exist
+    upgrade_database()   # creates or updates the tables (see migrations/)
     bootstrap_admin()    # first start only: create the first admin account
 
 
@@ -205,6 +205,9 @@ def webhook():
     if not (owner and repo_name and pr_number and installation_id):
         log.warning("webhook payload is missing required fields delivery=%s", delivery_id)
         return jsonify({"error": "Incomplete payload"}), 400
+    if not settings.owner_allowed(owner):
+        log.warning("review ignored: owner=%s is not in ALLOWED_INSTALL_OWNERS delivery=%s", owner, delivery_id)
+        return jsonify({"status": "ignored: owner not allowed"}), 200
 
     try:  # keeps state/name/connection right; must never stop the review itself from being queued
         lifecycle.record_pr_state(github_repo_id, owner, repo_name, pr_number, "open")
@@ -251,6 +254,11 @@ def severity_counts(review):
 # ---------------------------------------------------------------
 PRS_PER_PAGE = 20
 HISTORY_LIMIT = 50
+
+
+@app.route("/privacy")
+def privacy_page():
+    return render_template("privacy.html")
 
 
 @app.route("/", methods=["GET"])

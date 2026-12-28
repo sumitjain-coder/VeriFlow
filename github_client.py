@@ -45,6 +45,15 @@ MAX_SNAPSHOT_SECONDS = 60
 
 
 def _load_private_key():
+    """
+    Hosts have no key file, so GITHUB_PRIVATE_KEY (the key's text) wins if set.
+    Real line breaks or literal \\n both work. Otherwise read the .pem file.
+    """
+    key = os.getenv("GITHUB_PRIVATE_KEY", "").strip()
+    if key:
+        return key.replace("\\n", "\n")
+    if not PRIVATE_KEY_PATH:
+        raise RuntimeError("Set GITHUB_PRIVATE_KEY or GITHUB_PRIVATE_KEY_PATH.")
     with open(PRIVATE_KEY_PATH, "r") as key_file:
         return key_file.read()
 
