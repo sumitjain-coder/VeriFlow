@@ -43,6 +43,9 @@ FORCE_HTTPS = _bool("FORCE_HTTPS", IS_PRODUCTION)
 MAX_REVIEWS_PER_DAY = _int("MAX_REVIEWS_PER_DAY", 30)                  # all repos together; 0 = no limit
 MAX_REVIEWS_PER_REPO_PER_DAY = _int("MAX_REVIEWS_PER_REPO_PER_DAY", 15)  # per repository; 0 = no limit
 
+# Reviews one repository may have WAITING at once, so a burst can't fill the queue. 0 = no limit
+MAX_QUEUED_JOBS_PER_REPO = _int("MAX_QUEUED_JOBS_PER_REPO", 5)
+
 # --- Who may use the review service (the GitHub App is public) ---
 # Comma-separated GitHub users/organisations whose repositories get reviewed. Empty = nobody; * = everyone.
 ALLOWED_INSTALL_OWNERS = {name.strip().lower() for name in os.getenv("ALLOWED_INSTALL_OWNERS", "").split(",") if name.strip()}
@@ -51,6 +54,17 @@ ALLOWED_INSTALL_OWNERS = {name.strip().lower() for name in os.getenv("ALLOWED_IN
 def owner_allowed(owner):
     return "*" in ALLOWED_INSTALL_OWNERS or (owner or "").lower() in ALLOWED_INSTALL_OWNERS
 
+
+# --- Pull requests that aren't reviewed automatically ---
+SKIP_DRAFT_PRS = _bool("SKIP_DRAFT_PRS", True)
+SKIP_BOT_PRS = _bool("SKIP_BOT_PRS", True)                      # dependency bots and the like
+SKIP_LABEL = os.getenv("SKIP_LABEL", "skip-review").strip()     # empty = no skip label
+
+
+# --- Database connections (per server process; the most it opens is the two added together) ---
+# Keep the total at least GUNICORN_THREADS + 1 (the review worker), and within your database plan's limit.
+DB_POOL_SIZE = _int("DB_POOL_SIZE", 5)          # kept open
+DB_MAX_OVERFLOW = _int("DB_MAX_OVERFLOW", 5)    # extra ones opened when busy
 
 # --- Background job queue ---
 JOB_STALE_MINUTES = _int("JOB_STALE_MINUTES", 10)   # a 'running' job older than this is presumed dead

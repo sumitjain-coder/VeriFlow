@@ -17,6 +17,8 @@ Safety properties:
     (the review always reads the newest commit anyway).
   * "Claiming" a job is a single conditional UPDATE, so even with several
     server processes a job is never run twice at the same time.
+  * One repository can only have so many reviews waiting, so a burst from
+    one repository can't fill the queue.
   * Daily limits stop webhook bursts or button-mashing from using up the
     free AI quota.
 """
@@ -55,13 +57,20 @@ def _today_start():
     return _utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
 
 
+class QueueFull(Exception):
+    """The repository already has as many reviews waiting as it is allowed."""
+
+
 # ---------------------------------------------------------------
 # Adding work to the queue
 # ---------------------------------------------------------------
 def enqueue_review(*, source, owner, repo_name, installation_id, pr_number,
                    pr_title, pr_author, post_to_github,
                    delivery_id=None, requested_by=None, github_repo_id=None):
-    """Returns (job, created). created=False means an existing job was reused."""
+    """
+    Returns (job, created). created=False means an existing job was reused.
+    Raises QueueFull if a new job would put the repository over its cap.
+    """
     if delivery_id:
         existing = ReviewJob.query.filter_by(delivery_id=delivery_id).first()
         if existing:
@@ -85,6 +94,12 @@ def enqueue_review(*, source, owner, repo_name, installation_id, pr_number,
         waiting.github_repo_id = github_repo_id or waiting.github_repo_id
         db.session.commit()
         return waiting, False
+
+    # Checked only now: merging into an existing job never makes the queue longer
+    cap = settings.MAX_QUEUED_JOBS_PER_REPO
+    if cap > 0 and ReviewJob.query.filter_by(owner=owner, repo_name=repo_name, status="queued").count() >= cap:
+        raise QueueFull(f"This repository already has {cap} or more reviews waiting. "
+                        "Try again when some have finished.")
 
     job = ReviewJob(
         source=source, owner=owner, repo_name=repo_name, installation_id=str(installation_id),

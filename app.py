@@ -39,8 +39,9 @@ import dashboard_data  # noqa: E402
 import repo_lifecycle as lifecycle  # noqa: E402
 from access import can_view, can_write, visible_repos  # noqa: E402
 from github_oauth import github_bp  # noqa: E402
+from review_rules import skip_reason  # noqa: E402
 from auth import admin_required, bootstrap_admin, init_auth  # noqa: E402
-from database import db, migrate, upgrade_database  # noqa: E402
+from database import database_url, db, migrate, upgrade_database  # noqa: E402
 from models import PullRequest, Repository, Review, ReviewFinding, ReviewJob  # noqa: E402
 
 log = logging.getLogger("veriflow.app")
@@ -66,12 +67,12 @@ def _engine_options():
         "pool_recycle": 280,     # ...and replace connections before that happens
     }
     if not os.getenv("DATABASE_URL", "").startswith("sqlite"):
-        options.update(pool_size=10, max_overflow=10)
+        options.update(pool_size=settings.DB_POOL_SIZE, max_overflow=settings.DB_MAX_OVERFLOW)
     return options
 
 
 app.config.update(
-    SQLALCHEMY_DATABASE_URI=os.getenv("DATABASE_URL"),
+    SQLALCHEMY_DATABASE_URI=database_url(os.getenv("DATABASE_URL")),
     SQLALCHEMY_TRACK_MODIFICATIONS=False,
     SQLALCHEMY_ENGINE_OPTIONS=_engine_options(),
     SESSION_COOKIE_HTTPONLY=True,            # JavaScript can't read the login cookie
@@ -200,7 +201,7 @@ def webhook():
         changed = lifecycle.record_pr_state(github_repo_id, owner, repo_name, pr_number, state)
         return jsonify({"status": f"state {state}", "changed": changed}), 200
 
-    if action not in ("opened", "synchronize"):
+    if action not in ("opened", "synchronize", "ready_for_review", "unlabeled"):
         return jsonify({"status": f"ignored action {action}"}), 200
     if not (owner and repo_name and pr_number and installation_id):
         log.warning("webhook payload is missing required fields delivery=%s", delivery_id)
@@ -210,17 +211,28 @@ def webhook():
         return jsonify({"status": "ignored: owner not allowed"}), 200
 
     try:  # keeps state/name/connection right; must never stop the review itself from being queued
-        lifecycle.record_pr_state(github_repo_id, owner, repo_name, pr_number, "open")
+        if action != "unlabeled":  # labels can change on closed PRs too
+            lifecycle.record_pr_state(github_repo_id, owner, repo_name, pr_number, "open")
     except Exception:
         db.session.rollback()
         log.exception("could not update repository/PR state delivery=%s", delivery_id)
 
-    job, created = jobs.enqueue_review(
-        source="webhook", owner=owner, repo_name=repo_name, installation_id=installation_id,
-        pr_number=pr_number, pr_title=(pr.get("title") or "")[:500],
-        pr_author=(pr.get("user") or {}).get("login"), post_to_github=True, delivery_id=delivery_id,
-        github_repo_id=github_repo_id,
-    )
+    reason = skip_reason(action, pr, payload.get("label"))
+    if reason:
+        log.info("review skipped: %s delivery=%s", reason, delivery_id)
+        return jsonify({"status": f"skipped: {reason}"}), 200
+
+    try:
+        job, created = jobs.enqueue_review(
+            source="webhook", owner=owner, repo_name=repo_name, installation_id=installation_id,
+            pr_number=pr_number, pr_title=(pr.get("title") or "")[:500],
+            pr_author=(pr.get("user") or {}).get("login"), post_to_github=True, delivery_id=delivery_id,
+            github_repo_id=github_repo_id,
+        )
+    except jobs.QueueFull:
+        jobs.start_worker(app)  # a full queue needs a running worker to drain it
+        log.warning("review dropped: queue full repo=%s/%s pr=%s delivery=%s", owner, repo_name, pr_number, delivery_id)
+        return jsonify({"status": "skipped: queue full"}), 200
     jobs.start_worker(app)  # no-op if the worker thread is already running
     log.info("review %s job=%s", "queued" if created else "already queued (merged into existing job)", job.id)
     return jsonify({"status": "queued" if created else "already queued", "job_id": job.id}), 200
@@ -436,12 +448,16 @@ def rerun_review(pr_id):
         return jsonify({"ok": False, "message": "You need write access on GitHub to re-run reviews."}), 403
     if repo.archived_at is not None:
         return jsonify({"ok": False, "message": "This repository is no longer connected, so its reviews can't be re-run."}), 409
-    job, created = jobs.enqueue_review(
-        source="rerun", owner=repo.owner, repo_name=repo.name, installation_id=repo.installation_id,
-        pr_number=pr.pr_number, pr_title=pr.title, pr_author=pr.author,
-        post_to_github=False,  # dashboard re-runs don't spam the PR
-        requested_by=g.user.display_name, github_repo_id=repo.github_repo_id,
-    )
+    try:
+        job, created = jobs.enqueue_review(
+            source="rerun", owner=repo.owner, repo_name=repo.name, installation_id=repo.installation_id,
+            pr_number=pr.pr_number, pr_title=pr.title, pr_author=pr.author,
+            post_to_github=False,  # dashboard re-runs don't spam the PR
+            requested_by=g.user.display_name, github_repo_id=repo.github_repo_id,
+        )
+    except jobs.QueueFull as error:
+        jobs.start_worker(app)
+        return jsonify({"ok": False, "message": str(error)}), 429
     jobs.start_worker(app)
     payload = jobs.job_status_payload(job)
     payload["created"] = created

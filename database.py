@@ -11,6 +11,7 @@ import logging
 from flask_migrate import Migrate, stamp, upgrade
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import inspect, text
+from sqlalchemy.engine import make_url
 
 db = SQLAlchemy()
 migrate = Migrate()
@@ -18,6 +19,21 @@ BASELINE = "0001"
 BASELINE_TABLES = ("repositories", "pull_requests", "reviews", "review_findings",
                    "users", "user_repo_access", "login_attempts", "review_jobs")
 log = logging.getLogger("veriflow.database")
+
+
+def database_url(raw):
+    """
+    Hosting platforms often hand out "mysql://..." with no charset. For MySQL,
+    use the PyMySQL driver and always talk utf8mb4, so emoji survive.
+    """
+    if not raw:
+        return raw
+    url = make_url(raw)
+    if url.get_backend_name() != "mysql":
+        return url
+    if url.drivername == "mysql":
+        url = url.set(drivername="mysql+pymysql")
+    return url.update_query_dict({"charset": "utf8mb4"})
 
 
 # Only for databases created before migrations existed. New schema changes go in migrations/.
