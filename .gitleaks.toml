@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+# The made-up password used only by the tests and CI. Real secrets are still reported.
+[allowlist]
+description = "Fake test password"
+regexes = ['''^Str0ng-pass-123$''']
