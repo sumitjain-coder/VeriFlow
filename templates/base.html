@@ -29,6 +29,7 @@
       <nav class="nav-group" aria-label="Admin">
         <span class="nav-label">Admin</span>
         <a class="nav-item{% if active == 'users' %} on{% endif %}" href="{{ url_for('auth.users_page') }}">{{ ico('users') }}Users</a>
+        <a class="nav-item{% if active == 'ops' %} on{% endif %}" href="{{ url_for('ops.page') }}">{{ ico('sync') }}Operations</a>
       </nav>
     {% endif %}
     <div class="side-foot">

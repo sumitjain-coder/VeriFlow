@@ -409,6 +409,10 @@ Goal: VeriFlow running on the public internet, reachable by evaluators, with rea
 7. **Back up, then test restoring the backup.**
 8. **Rollback plan** and a short list of "if X breaks, do Y".
 
+**Deployment reminders (from Phase 11):**
+- Create the hosted MySQL database (e.g., TiDB Cloud Starter or Azure Database for MySQL) with `utf8mb4` as the default character set, so future tables inherit it.
+- If the database plan allows fewer than ~20 concurrent connections (a deploy can briefly run two copies), set `GUNICORN_THREADS=4`, `DB_POOL_SIZE=3` and `DB_MAX_OVERFLOW=2` on the host.
+
 **Deliverable:** a public URL where an evaluator can sign in, install the app on a test repo, open a PR, and watch a review appear.
 **Checkpoint:** the live smoke test passes, and a deliberate restart mid-review recovers the job.
 

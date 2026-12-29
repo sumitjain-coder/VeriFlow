@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% set active = 'ops' %}
+{% block title %}Operations · VeriFlow{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Operations</h1><p class="muted">Only admins see this page. Reload to refresh.</p></div></div>
+<div class="ops-grid">
+  <section class="panel"><span class="muted small">Worker</span>
+    <h2>{% if worker %}<span class="badge st-ok">Running</span>{% else %}<span class="badge sev-critical">Stopped</span>{% endif %}</h2></section>
+  <section class="panel"><span class="muted small">Queue</span>
+    <h2>{{ waiting }} waiting</h2><span class="faint small">{{ running }} running{% if oldest %} · oldest added {{ oldest|lower }}{% endif %}</span></section>
+  <section class="panel"><span class="muted small">Reviews today (UTC)</span>
+    <h2>{{ total }}{% if day_limit %} of {{ day_limit }}{% endif %}</h2>
+    {% if day_limit %}<progress max="{{ day_limit }}" value="{{ total }}">{{ total }} of {{ day_limit }}</progress>{% else %}<span class="faint small">No daily limit</span>{% endif %}</section>
+</div>
+
+<section class="section-gap">
+  <h2>Failed reviews</h2>
+  {% if failed %}
+    <p class="muted small">Retrying a review that came from GitHub posts its result on the pull request.</p>
+    <div class="panel flush"><table class="table">
+      <thead><tr><th>Pull request</th><th>Reason</th><th class="hide-sm">When</th><th></th></tr></thead>
+      <tbody>{% for job, ago in failed %}<tr>
+        <td><a href="https://github.com/{{ job.owner }}/{{ job.repo_name }}/pull/{{ job.pr_number }}" rel="noopener">{{ job.owner }}/{{ job.repo_name }} #{{ job.pr_number }}</a></td>
+        <td class="muted">{{ job.message }}</td>
+        <td class="muted nowrap hide-sm">{{ ago }}</td>
+        <td class="right"><form class="inline" method="post" action="{{ url_for('ops.retry', job_id=job.id) }}">{{ csrf() }}<button class="btn btn-sm" type="submit">Retry</button></form></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  {% else %}<p class="muted">No failed reviews.</p>{% endif %}
+</section>
+
+<section class="section-gap">
+  <h2>Today by repository</h2>
+  {% if repos %}
+    <div class="panel flush"><table class="table">
+      <thead><tr><th>Repository</th><th class="right">Reviews{% if repo_limit %} (limit {{ repo_limit }}){% endif %}</th></tr></thead>
+      <tbody>{% for name, used in repos %}<tr><td>{{ name[0] }}/{{ name[1] }}</td><td class="right">{{ used }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  {% else %}<p class="muted">No reviews yet today.</p>{% endif %}
+</section>
+{% endblock %}

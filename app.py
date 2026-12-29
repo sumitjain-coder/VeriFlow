@@ -41,6 +41,7 @@ from access import can_view, can_write, visible_repos  # noqa: E402
 from github_oauth import github_bp  # noqa: E402
 from review_rules import skip_reason  # noqa: E402
 from auth import admin_required, bootstrap_admin, init_auth  # noqa: E402
+from ops import ops_bp
 from database import database_url, db, migrate, upgrade_database  # noqa: E402
 from models import PullRequest, Repository, Review, ReviewFinding, ReviewJob  # noqa: E402
 
@@ -107,6 +108,7 @@ def redirect_to_https():
 
 
 init_auth(app)  # login gate + CSRF protection + account pages
+app.register_blueprint(ops_bp)
 app.register_blueprint(github_bp)
 
 
