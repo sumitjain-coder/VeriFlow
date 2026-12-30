@@ -33,6 +33,9 @@ from models import PullRequest, Repository, Review, ReviewFinding, ReviewJob
 
 log = logging.getLogger("veriflow.lifecycle")
 
+# Sample data (demo.py) uses this instead of a real installation, so GitHub is never asked about it
+DEMO_INSTALLATION = "demo"
+
 
 class LifecycleError(Exception):
     """A problem worth showing to the person who clicked the button."""
@@ -218,7 +221,7 @@ def sync_with_github():
                "ids_filled": 0, "states_refreshed": 0, "errors": []}
     tokens = {}
 
-    for installation_id in sorted({repo.installation_id for repo in Repository.query.all()}):
+    for installation_id in sorted({repo.installation_id for repo in Repository.query.all()} - {DEMO_INSTALLATION}):
         summary["installations"] += 1
 
         try:

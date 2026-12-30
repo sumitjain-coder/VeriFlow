@@ -42,6 +42,7 @@ from github_oauth import github_bp  # noqa: E402
 from review_rules import skip_reason  # noqa: E402
 from auth import admin_required, bootstrap_admin, init_auth  # noqa: E402
 from ops import ops_bp
+from demo import demo_cli  # noqa: E402
 from database import database_url, db, migrate, upgrade_database  # noqa: E402
 from models import PullRequest, Repository, Review, ReviewFinding, ReviewJob  # noqa: E402
 
@@ -109,6 +110,7 @@ def redirect_to_https():
 
 init_auth(app)  # login gate + CSRF protection + account pages
 app.register_blueprint(ops_bp)
+app.cli.add_command(demo_cli)
 app.register_blueprint(github_bp)
 
 
@@ -450,6 +452,8 @@ def rerun_review(pr_id):
         return jsonify({"ok": False, "message": "You need write access on GitHub to re-run reviews."}), 403
     if repo.archived_at is not None:
         return jsonify({"ok": False, "message": "This repository is no longer connected, so its reviews can't be re-run."}), 409
+    if repo.installation_id == lifecycle.DEMO_INSTALLATION:
+        return jsonify({"ok": False, "message": "This is sample data, so there is nothing to re-run."}), 409
     try:
         job, created = jobs.enqueue_review(
             source="rerun", owner=repo.owner, repo_name=repo.name, installation_id=repo.installation_id,
