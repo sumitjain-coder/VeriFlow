@@ -277,6 +277,11 @@ def privacy_page():
     return render_template("privacy.html")
 
 
+@app.route("/terms")
+def terms_page():
+    return render_template("terms.html")
+
+
 @app.route("/", methods=["GET"])
 def home():
     """Visitors see the landing page; signed-in users land on the Overview."""

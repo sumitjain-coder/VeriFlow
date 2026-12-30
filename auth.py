@@ -133,7 +133,7 @@ def enforce_login():
     if path.startswith("/static/") or path in ("/health", "/webhook", "/favicon.ico"):
         return None
 
-    if path == "/privacy":
+    if path in ("/privacy", "/terms"):
         return None
 
     _load_user()
