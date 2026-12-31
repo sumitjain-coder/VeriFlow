@@ -2,6 +2,20 @@
 
 AI code review for GitHub pull requests, written for beginner programmers. VeriFlow explains each change in plain English, comments on the lines that need attention, and shows where the changed code is used elsewhere.
 
+**Live app: https://veriflow-f2gc.onrender.com**
+
+Anyone can view it and sign in with GitHub. Automatic reviews run only for repository owners on the server's allowlist.
+
+![VeriFlow landing page](docs/screenshots/landing.png)
+
+## Screenshots
+
+These show the built-in sample data.
+
+| Overview | Review detail |
+|---|---|
+| ![Overview dashboard](docs/screenshots/overview.png) | ![Review detail page](docs/screenshots/review.png) |
+
 ## Features
 
 - **Automatic reviews** on pull requests: summary, impact, and findings with severity, reason and suggested fix, posted as inline comments where possible.
@@ -186,8 +200,23 @@ Tests use an in-memory database. CI also checks migrations on MySQL, runs `pip-a
 
 Sample data for a demonstration: `flask --app app demo seed` (remove it with `demo clear`).
 
+## Security
+
+- Webhooks are accepted only with a valid HMAC-SHA256 signature.
+- Local passwords are stored as salted hashes, and failed logins are throttled.
+- Forms and API calls are protected against CSRF. Session cookies are HttpOnly, SameSite=Lax, and Secure in production.
+- GitHub sign-in uses a single-use `state`, and the user token is not stored.
+- A Content-Security-Policy and other security headers are set on responses.
+- Secrets come from environment variables. CI scans the history with Gitleaks.
+
 ## Privacy and limits
 
 - Diffs, surrounding code and usage snippets are sent to the Gemini API. Do not connect code you are not allowed to share. See the `/privacy` page.
 - AI reviews can be wrong or miss problems. Treat them as advice.
 - Lock files, minified, binary and vendored files are skipped, and large changes are only partly read. The review states what was covered.
+
+## License
+
+[MIT](LICENSE) © 2027 Sumit Jain. The bundled Geist fonts have their own [SIL Open Font License](static/fonts/Geist-OFL-LICENSE.txt).
+
+See also the [changelog](CHANGELOG.md) and [roadmap](roadmap.md).

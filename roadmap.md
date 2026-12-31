@@ -4,7 +4,7 @@
 **Approach:** Each phase builds a working, demoable increment. Don't move to the next phase until the current one runs end-to-end.
 **Status legend:** ✅ done · 🧪 built, waiting for your own test run · 🔜 next · 🗓 planned · 💡 backlog
 
-*Last updated 31 Dec 2026: Phase 11 complete, Phase 12 next.*
+*Last updated 1 Jan 2027: Phases 12 and 13 complete (two Phase 12 checks still open).*
 
 ---
 
@@ -25,8 +25,8 @@
 | 9 | Frontend redesign | ✅ tested and committed |
 | 10 | Sign in with GitHub and per-user access | ✅ two-user test passed live; committed |
 | 11 | Pre-launch readiness | ✅ tested; CI green |
-| 12 | Deployment | 🔜 |
-| 13 | README, report, and demo | 🗓 |
+| 12 | Deployment | ✅ live on Render; restart-recovery and backup-restore checks still open |
+| 13 | README and architecture diagrams | ✅ |
 | 14+ | Backlog | 💡 |
 
 **Why this order:** 8b comes first because 10 and 11 depend on it (uninstalled and deleted repos must be handled before real users arrive). 9 comes before 10 so the sign-in screens are designed once, inside the new look. 11 is everything a public host needs that isn't code you can see. 12 and 13 come last so they describe the finished system. Phases 9 and 10 can swap if you prefer.
@@ -392,7 +392,7 @@ Goal: everything a public host needs that isn't visible in the UI.
 
 ---
 
-## Phase 12 — Deployment 🔜
+## Phase 12 — Deployment ✅
 
 Goal: VeriFlow running on the public internet, reachable by evaluators, with real GitHub webhooks.
 
@@ -414,14 +414,30 @@ Goal: VeriFlow running on the public internet, reachable by evaluators, with rea
 - Create the hosted MySQL database (e.g., TiDB Cloud Starter or Azure Database for MySQL) with `utf8mb4` as the default character set, so future tables inherit it.
 - If the database plan allows fewer than ~20 concurrent connections (a deploy can briefly run two copies), set `GUNICORN_THREADS=4`, `DB_POOL_SIZE=3` and `DB_MAX_OVERFLOW=2` on the host.
 
+**As built (Jan 2027):**
+- **Hosting:** Render free web service (Singapore), one web process: `gunicorn -c gunicorn.conf.py app:app`, at https://veriflow-f2gc.onrender.com.
+- **Database:** TiDB Cloud Starter (Singapore), `utf8mb4` / `utf8mb4_0900_ai_ci`, TLS with certificate verification.
+- **GitHub App:** the existing public app `sumit-ai-code-reviewer` now serves production. A second app for local development (ngrok) is being set up.
+- **Monitoring:** UptimeRobot keyword monitor on `/health` every 5 minutes, which also keeps the free instance awake.
+- **Fix: inline positions.** `diff_utils.py` counted the first `@@` line, so every position was one too high and GitHub returned 422 for the last line of a diff.
+- **Fix: review fallback.** If GitHub can't resolve a position, `github_client.py` posts the findings in the review summary.
+- **Fix: client IP.** `TRUSTED_PROXY_HOPS=3` on Render, so login throttling and logs use the visitor's address.
+- **Live checks passed:** GitHub and admin sign-in, webhook to posted and saved review, Operations page, spoofed `X-Forwarded-For` ignored.
+
+**Still open:**
+- Restart the server mid-review and confirm the job recovers.
+- Back up the TiDB database and test restoring it.
+
 **Deliverable:** a public URL where an evaluator can sign in, install the app on a test repo, open a PR, and watch a review appear.
 **Checkpoint:** the live smoke test passes, and a deliberate restart mid-review recovers the job.
 
 ---
 
-## Phase 13 — Documentation, Report, and Demo 🗓
+## Phase 13 — Documentation ✅
 
 Goal: make the project understandable, defensible, and easy to present.
+
+**Current scope (Jan 2027):** the technical GitHub deliverables: `README.md`, architecture diagrams and this roadmap. The college report, demo script and viva practice (steps 5–7) are handled separately.
 
 **Steps:**
 1. **README:** what it is, why it's different (plain-English explanations, impact analysis), features with screenshots, architecture, setup, environment variables, how to deploy, limits, and future work.
@@ -432,6 +448,8 @@ Goal: make the project understandable, defensible, and easy to present.
 6. **Demo script (5–7 minutes)** with a backup plan (demo mode, recorded video).
 7. **Viva preparation:** the talking points below, rehearsed.
 8. **Repository hygiene:** license, changelog, tidy history, no secrets anywhere.
+
+**As built:** `README.md` (live link, screenshots, architecture, setup, security, tests), `docs/architecture.md`, `LICENSE` (MIT), `CHANGELOG.md` and this roadmap. Also fixed: successful inline reviews were posted twice (regression test added).
 
 **Deliverable:** a README and report that a stranger could follow, and a rehearsed demo.
 
@@ -474,7 +492,7 @@ Goal: make the project understandable, defensible, and easy to present.
 | Sign-in providers | Phase 10 | Decided: GitHub |
 | Keep local accounts after GitHub sign-in? | Phase 10 | Decided: yes, for admins |
 | Public or private GitHub App | Phase 10 | Decided: **public** (friends can use it). Strangers can install it, but only allowlisted owners get reviews |
-| Host and database | Phase 12 | Research current free tiers first |
+| Host and database | Phase 12 | Decided: Render (free) and TiDB Cloud Starter |
 | Data retention period | Phase 8b / 11 | Off by default; decide before launch |
 | GitHub comment header rebranded to VeriFlow? | Phase 10 | Done |
 
@@ -490,8 +508,8 @@ Goal: make the project understandable, defensible, and easy to present.
 | 9 | 1.5–2 weeks (the biggest phase) |
 | 10 | about 1 week |
 | 11 | ✅ done |
-| 12 | 3–4 days |
-| 13 | 4–5 days |
+| 12 | ✅ done |
+| 13 | ✅ done |
 
 ---
 
