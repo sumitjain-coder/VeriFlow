@@ -173,6 +173,12 @@ def post_pr_review(owner, repo, pr_number, installation_token, body, comments):
     }
 
     response = requests.post(url, headers=headers, json=payload, timeout=REQUEST_TIMEOUT)
+    if (response.status_code == 422 and payload.get("comments")
+        and "Position could not be resolved" in response.text):
+     logger.warning("Inline positions rejected; posting findings in the summary instead")
+     moved = "\n\n".join(f"**`{c['path']}`**\n{c['body']}" for c in payload["comments"])
+     payload = {**payload, "comments": [], "body": f"{payload['body']}\n\n{moved}"}
+    response = requests.post(url, headers=headers, json=payload, timeout=REQUEST_TIMEOUT)
     if not response.ok:
         logger.error(
             "post_pr_review failed: status=%s response=%s event=%s commit_id=%s body_len=%s comments=%s",
