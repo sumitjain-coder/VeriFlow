@@ -9,8 +9,8 @@ GitHub knows exactly where to attach a comment.
 
 How the counting works, in plain terms:
   - We walk through the patch text line by line.
-  - Every line we look at (including the "@@" hunk header itself)
-    increases the position counter by 1.
+  - The line just below the FIRST "@@" header is position 1. Every
+    line after that counts, including later "@@" headers.
   - Only "added" lines (starting with "+") and "context" lines
     (unchanged lines shown for reference, starting with a space)
     correspond to a real line number in the NEW version of the file.
@@ -35,32 +35,31 @@ def build_line_to_position_map(patch_text):
     guessed slightly wrong) — callers should handle that gracefully.
     """
     line_to_position = {}
-    position = 0
+    position = None  # stays None until the first hunk header
     current_new_line = None
 
     for line in patch_text.split("\n"):
-        position += 1
+        # GitHub counts from the line BELOW the first "@@" (that line is
+        # position 1). Later "@@" headers do count as positions.
+        position = 0 if position is None else position + 1
 
         hunk_match = HUNK_HEADER_PATTERN.match(line)
         if hunk_match:
-            # The number after "+" tells us what line number the NEW
-            # file starts at for this hunk. We subtract 1 because
-            # we'll increment it before using it, on the next line.
+            # The number after "+" is where the NEW file starts for this
+            # hunk. Subtract 1 because we increment before using it.
             current_new_line = int(hunk_match.group(1)) - 1
             continue
 
         if current_new_line is None:
-            # We haven't hit a hunk header yet (e.g. we're still in
-            # the "diff --git ..." style preamble, if present).
+            position = None  # preamble before the first hunk
             continue
 
-        if line.startswith("-"):
-            # A removed line: takes up a position, but has no
-            # corresponding line number in the new file.
+        # Only added ("+") and context (" ") lines exist in the new file.
+        # Removed lines, "\\ No newline at end of file" and the empty
+        # string after a trailing newline do not.
+        if not line.startswith(("+", " ")):
             continue
 
-        # Either an added line ("+") or an unchanged context line
-        # (starts with a space) — both exist in the new file.
         current_new_line += 1
         line_to_position[current_new_line] = position
 
