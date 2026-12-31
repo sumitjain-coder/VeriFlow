@@ -87,7 +87,7 @@ app.config.update(
 if settings.TRUST_PROXY:
     # A hosting platform's proxy terminates HTTPS and forwards plain HTTP to us.
     # This makes Flask believe the X-Forwarded-* headers about the real client and scheme.
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=settings.TRUSTED_PROXY_HOPS, x_proto=1, x_host=1)
 
 db.init_app(app)
 migrate.init_app(app, db, directory=os.path.join(os.path.dirname(os.path.abspath(__file__)), "migrations"))

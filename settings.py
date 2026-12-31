@@ -37,6 +37,7 @@ LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 # Behind a hosting platform's proxy, the real client address and "https"
 # arrive in X-Forwarded-* headers. Only trust them when we know a proxy is there.
 TRUST_PROXY = _bool("TRUST_PROXY", IS_PRODUCTION)
+TRUSTED_PROXY_HOPS = int(os.getenv("TRUSTED_PROXY_HOPS", "1"))
 FORCE_HTTPS = _bool("FORCE_HTTPS", IS_PRODUCTION)
 
 # --- Review limits (protect your free AI quota) ---
