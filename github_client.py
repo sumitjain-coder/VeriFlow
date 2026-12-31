@@ -19,6 +19,8 @@ import tarfile
 import time
 import jwt  # from the PyJWT package
 import requests
+import logging
+logger = logging.getLogger(__name__)
 from urllib.parse import quote
 from dotenv import load_dotenv
 
@@ -171,6 +173,16 @@ def post_pr_review(owner, repo, pr_number, installation_token, body, comments):
     }
 
     response = requests.post(url, headers=headers, json=payload, timeout=REQUEST_TIMEOUT)
+    if not response.ok:
+        logger.error(
+            "post_pr_review failed: status=%s response=%s event=%s commit_id=%s body_len=%s comments=%s",
+            response.status_code,
+            response.text[:2000],
+            payload.get("event"),
+            payload.get("commit_id"),
+            len(payload.get("body") or ""),
+            [(c.get("path"), c.get("position"), c.get("line")) for c in payload.get("comments", [])],
+        )
     response.raise_for_status()
     return response.json()
 
