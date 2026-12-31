@@ -4,7 +4,7 @@
 **Approach:** Each phase builds a working, demoable increment. Don't move to the next phase until the current one runs end-to-end.
 **Status legend:** ✅ done · 🧪 built, waiting for your own test run · 🔜 next · 🗓 planned · 💡 backlog
 
-*Last updated 26 Dec 2026, at the start of Phase 11.*
+*Last updated 31 Dec 2026: Phase 11 complete, Phase 12 next.*
 
 ---
 
@@ -24,8 +24,8 @@
 | 8b | Archive and data lifecycle | ✅ live-tested (repo removed / re-added / renamed events, sync, archive UI, permanent delete). Not yet live-confirmed: `repository.deleted` while still connected, PR close/merge/reopen events, app uninstall |
 | 9 | Frontend redesign | ✅ tested and committed |
 | 10 | Sign in with GitHub and per-user access | ✅ two-user test passed live; committed |
-| 11 | Pre-launch readiness | 🔜 |
-| 12 | Deployment | 🗓 |
+| 11 | Pre-launch readiness | ✅ tested; CI green |
+| 12 | Deployment | 🔜 |
 | 13 | README, report, and demo | 🗓 |
 | 14+ | Backlog | 💡 |
 
@@ -37,11 +37,11 @@
 
 ---
 
-## Project map (as built after Phase 9)
+## Project map (as built after Phase 11)
 
 | File | Role |
 |---|---|
-| `app.py` | Flask app: security headers, HTTPS, webhook (queues reviews), landing/overview/repository/review pages, re-run and progress API, error pages, `/favicon.ico`, `/health` |
+| `app.py` | Flask app: security headers, HTTPS, webhook (queues reviews), privacy/terms, landing/overview/repository/review pages, re-run and progress API, error pages, `/favicon.ico`, `/health` |
 | `auth.py` | Login, sessions, CSRF, login throttling, password change, admin user management |
 | `jobs.py` | Durable review queue (MySQL), background worker, crash recovery, daily limits |
 | `review_service.py` | The review pipeline: fetch files → context → impact → AI → post → save |
@@ -64,6 +64,16 @@
 | `static/app.js` | Menus, mobile drawer, jump palette, filters, severity chips, re-run progress |
 | `static/fonts/` | Self-hosted Geist and Geist Mono (SIL OFL license included) |
 | `static/logo-mark.svg`, `favicon-32.png`, `apple-touch-icon.png` | The approved VeriFlow mark, used for the browser tab icon |
+| `ops.py`, `templates/ops.html` | 11: admin Operations page: queue, worker, today's usage, failed reviews with Retry |
+| `demo.py` | 11: sample data for presentations (`flask --app app demo seed` / `clear`) |
+| `review_rules.py` | 11: which PRs are skipped (draft, bot, `skip-review` label) |
+| `migrations/` | 11: Alembic migrations (`0001` baseline, `0002` utf8mb4) |
+| `templates/privacy.html`, `templates/terms.html`, `static/privacy.css` | 11: public privacy notice and terms |
+| `RUNBOOK.md` | 11: health checks, monitoring, common problems, secrets, backup, rollback, data deletion |
+| `requirements.txt`, `.python-version` | 11: pinned dependencies and Python 3.15 |
+| `.github/workflows/ci.yml`, `.gitleaks.toml` | 11: CI (tests, MySQL migrations, pip-audit, Gitleaks) and the one allowed fake password |
+| `tests/__init__.py` | 11: safe test settings (in-memory database) |
+| `tests/test_allowlist.py`, `test_review_rules.py`, `test_queue_cap.py`, `test_database_url.py`, `test_ops.py`, `test_demo.py`, `test_legal.py` | 11: automated tests |
 | `design-preview/` | The approved static mockups. Reference only; the app doesn't use them |
 | `TEST_PLAN.md`, `test-repo-seed/` | Scenarios A–O and the demo repository for testing |
 
@@ -161,7 +171,7 @@ Goal: stop treating reviews as ephemeral — store them so you can build a dashb
 
 **Checkpoint:** you can query MySQL directly and see review history accumulating as you test PRs.
 
-**As built:** the findings table is called `review_findings`. Later phases added `scope_json` and `impact_json` columns to `reviews`, and the tables `users`, `login_attempts` and `review_jobs`. Schema upgrades currently use a small `ensure_schema()` helper (Phase 11 replaces this with real migrations).
+**As built:** the findings table is called `review_findings`. Later phases added `scope_json` and `impact_json` columns to `reviews`, and the tables `users`, `login_attempts` and `review_jobs`. Schema changes now use Alembic migrations (Phase 11 replaced the earlier `ensure_schema()` helper).
 
 ---
 
@@ -359,41 +369,30 @@ Goal: people sign in with the account they already have, and each person sees on
 
 ---
 
-## Phase 11 — Pre-Launch Readiness 🗓
+## Phase 11 — Pre-Launch Readiness ✅
 
 Goal: everything a public host needs that isn't visible in the UI.
 
-**Do first (the App is already public)**
-- **Install allowlist (recommended, not built yet):** review only installations owned by listed GitHub accounts.
-- **Privacy notice** before anyone else’s code is reviewed: what is stored, what goes to Gemini, and that the site admin can see all reviews.
+**Completed (Dec 2026):**
+- **CI passing on GitHub Actions:** tests, MySQL migrations on an empty database, `pip-audit` and Gitleaks.
+- **Dependencies pinned** to exact versions, on Python 3.15.
+- **Git history scan clean** (Gitleaks).
+- **Demo mode CLI:** `demo seed` / `demo clear`. Samples have no scope bar or impact panel.
+- **`/admin/operations`:** queue, worker, usage against limits, failed reviews with Retry.
+- **`RUNBOOK.md`** and public **`/terms`** and **`/privacy`** pages.
 
-**Code and configuration**
-- **Private key from an environment variable:** hosts have no key file, so the GitHub App key must load from an env var (today it loads from a file path).
-- **Real database migrations** (Alembic / Flask-Migrate) instead of the `ensure_schema()` helper; documented backup and restore; `utf8mb4` everywhere; connection limits matched to the host's database plan.
-- **Review controls:** skip draft PRs, bot PRs (e.g., dependency bots), and PRs with a `skip-review` label, to save quota.
-- **Abuse protection:** cap the number of queued jobs per repository; request size limits (webhook limit exists).
+**As built:**
+- **Access and abuse protection:** install-owner allowlist (`ALLOWED_INSTALL_OWNERS`), a queued-job cap per repository (`MAX_QUEUED_JOBS_PER_REPO`, default 5), and skipping of draft, bot and `skip-review` PRs.
+- **Configuration:** GitHub private key from `GITHUB_PRIVATE_KEY`, Alembic migrations, `utf8mb4`, configurable connection pool.
+- **Privacy decisions:** the App stays public, only allowlisted owners get reviews, and Gemini's free tier is disclosed. Data deletion is manual, on request by email.
+- **Verified:** app runs without `.env`; Retry and the queue cap tested; MySQL backup restored into an empty database.
+- **Moved to Phase 12:** setting up uptime monitoring and alerts (needs a public URL). No separate error-tracking service is set up.
 
-**Privacy and legal**
-- **Privacy policy and terms pages**, and a clear notice of what is sent to Gemini. On Google's free tier, prompts may be used to improve Google's products, so we must decide what is acceptable for private repositories.
-- **Public or private GitHub App?** Private (installable only by you) is safest for a college demo; public lets others install it. This decision drives the privacy work.
-- **Data deletion:** what happens to a user's data on uninstall (ties to 8b).
-
-**Operations**
-- **Admin operations page:** queue length, worker status, today's usage against the limits, failed jobs with a retry button.
-- **Monitoring:** an uptime check on `/health`, and error alerts (e.g., an error-tracking service's free tier) so problems don't go unnoticed.
-- **Runbook:** how to restart, rotate a secret, read logs, and what to do when the daily quota runs out.
-
-**Quality gates**
-- **Automated tests in the repo** (the checks we ran during development, turned into a proper `tests/` folder) and **CI** that runs them on every push.
-- **Pinned dependency versions** and a dependency vulnerability scan; secret scanning of the repo.
-- **Demo mode:** seeded sample repositories and reviews, so a presentation still works if GitHub, Gemini, or the venue's Wi-Fi fails.
-
-**Deliverable:** a short pre-launch checklist where every item is ticked.
-**Checkpoint:** the app starts from a clean clone using only environment variables, and the tests pass in CI.
+**Checkpoint (met):** the app starts without `.env`, and the tests pass in CI.
 
 ---
 
-## Phase 12 — Deployment 🗓
+## Phase 12 — Deployment 🔜
 
 Goal: VeriFlow running on the public internet, reachable by evaluators, with real GitHub webhooks.
 
@@ -410,6 +409,8 @@ Goal: VeriFlow running on the public internet, reachable by evaluators, with rea
 8. **Rollback plan** and a short list of "if X breaks, do Y".
 
 **Deployment reminders (from Phase 11):**
+- Confirm the host supports **Python 3.15** before choosing it.
+- Set up **UptimeRobot** as a **Keyword** monitor on `/health`, alerting when `"running"` is missing (`/health` returns 200 even if the worker is stopped).
 - Create the hosted MySQL database (e.g., TiDB Cloud Starter or Azure Database for MySQL) with `utf8mb4` as the default character set, so future tables inherit it.
 - If the database plan allows fewer than ~20 concurrent connections (a deploy can briefly run two copies), set `GUNICORN_THREADS=4`, `DB_POOL_SIZE=3` and `DB_MAX_OVERFLOW=2` on the host.
 
@@ -472,7 +473,7 @@ Goal: make the project understandable, defensible, and easy to present.
 | Frontend direction, references, brand | Phase 9 | Decided and built: sleek + beginner-friendly, dark only, Raycast-style soft surfaces, Geist, V-with-dot mark |
 | Sign-in providers | Phase 10 | Decided: GitHub |
 | Keep local accounts after GitHub sign-in? | Phase 10 | Decided: yes, for admins |
-| Public or private GitHub App | Phase 10 | Decided: **public** (friends can use it). Open risks: strangers can install, use the shared Gemini quota and send private code to it. Recommended next: install-owner allowlist, then privacy page |
+| Public or private GitHub App | Phase 10 | Decided: **public** (friends can use it). Strangers can install it, but only allowlisted owners get reviews |
 | Host and database | Phase 12 | Research current free tiers first |
 | Data retention period | Phase 8b / 11 | Off by default; decide before launch |
 | GitHub comment header rebranded to VeriFlow? | Phase 10 | Done |
@@ -488,7 +489,7 @@ Goal: make the project understandable, defensible, and easy to present.
 | 8b | 3–4 days |
 | 9 | 1.5–2 weeks (the biggest phase) |
 | 10 | about 1 week |
-| 11 | about 1 week |
+| 11 | ✅ done |
 | 12 | 3–4 days |
 | 13 | 4–5 days |
 
